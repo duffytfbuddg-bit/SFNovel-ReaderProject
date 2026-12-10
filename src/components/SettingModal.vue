@@ -14,7 +14,7 @@ import {
 } from "@lucide/vue";
 import { computed, reactive, ref, watch } from "vue";
 import type { BackgroundPending, UpdateStatus } from "../desk";
-import type { AppSettings, BackgroundPermissions } from "../types";
+import type { AppSettings, BackgroundPermissions, TranslationProvider } from "../types";
 import ModalShell from "./ModalShell.vue";
 import SettingSelect from "./SettingSelect.vue";
 
@@ -105,12 +105,18 @@ const storageLocations = [
   { label: "内部存储", value: false },
   { label: "外部存储", value: true },
 ];
-const translationProviders = [
+const translationProviders: Array<{ label: string; value: TranslationProvider }> = [
   { label: "Google Translate（免费）", value: "googleFree" },
   { label: "DeepL Free（免费，非官方）", value: "deeplFree" },
   { label: "腾讯 TranSmart（免费，非官方）", value: "tencentTransmart" },
   { label: "Google Cloud Translation（官方 API）", value: "googleCloud" },
 ];
+function setTranslationProvider(event: Event) {
+  const selected = (event.target as HTMLSelectElement).value as TranslationProvider;
+  if (translationProviders.some((provider) => provider.value === selected)) {
+    draft.translation.provider = selected;
+  }
+}
 const translationProviderHint = computed(() => {
   switch (draft.translation.provider) {
     case "googleFree":
@@ -407,11 +413,20 @@ function updateActionLabel() {
                 <small>{{ translationProviderHint }}</small>
               </div>
               <div class="setting-control">
-                <SettingSelect
-                  v-model="draft.translation.provider"
-                  :options="translationProviders"
-                  label="翻译提供方"
-                />
+                <select
+                  class="translation-provider-select"
+                  :value="draft.translation.provider"
+                  aria-label="翻译提供方"
+                  @change="setTranslationProvider"
+                >
+                  <option
+                    v-for="provider in translationProviders"
+                    :key="provider.value"
+                    :value="provider.value"
+                  >
+                    {{ provider.label }}
+                  </option>
+                </select>
               </div>
             </div>
             <div v-if="draft.translation.provider === 'googleCloud'">
@@ -766,6 +781,21 @@ function updateActionLabel() {
   color: #987166;
   font-size: 12px;
 }
+.translation-provider-select {
+  width: min(250px, 48vw);
+  min-height: 42px;
+  border: 1px solid #efcfbf;
+  border-radius: 10px;
+  padding: 0 10px;
+  color: #624740;
+  background: #fffaf7;
+  font: inherit;
+}
+.translation-provider-select:focus-visible {
+  border-color: var(--theme-color);
+  outline: 2px solid color-mix(in srgb, var(--theme-color) 24%, transparent);
+  outline-offset: 1px;
+}
 .version-label {
   color: #8d5948;
   font-size: 12px;
@@ -1029,6 +1059,11 @@ input[type="checkbox"] {
     min-height: 38px;
     border-radius: 9px;
     padding: 0 10px;
+    font-size: 12px;
+  }
+  .translation-provider-select {
+    width: min(220px, 54vw);
+    min-height: 38px;
     font-size: 12px;
   }
   .toggle {
