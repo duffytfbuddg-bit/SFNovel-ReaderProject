@@ -776,7 +776,7 @@ onBeforeUnmount(() => {
         :style="{ fontSize: `${fontSize}px`, lineHeight }"
       >
         <h1 class="chapter-title">{{ displayChapterTitle }}</h1>
-        <template v-for="(part, index) in displayChapterParts :key="index">
+        <template v-for="(part, index) in displayChapterParts" :key="index">
           <img
             v-if="part.type === 'image'"
             class="chapter-image"
