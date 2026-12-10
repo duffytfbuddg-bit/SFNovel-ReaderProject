@@ -750,7 +750,7 @@ onBeforeUnmount(() => {
           {{ option.label }}
         </button>
       </div>
-      <span v-if="translationLoading" class="reader-translation-status">Google 翻译中…</span>
+      <span v-if="translationLoading" class="reader-translation-status">翻译中…</span>
       <span v-else-if="translationError" class="reader-translation-status error">{{ translationError }}</span>
     </nav>
     <div v-if="onlineError" class="reader-error-banner" @click.stop>

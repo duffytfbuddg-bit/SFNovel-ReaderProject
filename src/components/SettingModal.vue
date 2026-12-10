@@ -74,6 +74,9 @@ const defaultSettings: AppSettings = {
   display: {
     peakRefreshRate: true,
   },
+  translation: {
+    provider: "googleFree",
+  },
 };
 
 function cloneSettings(settings: AppSettings): AppSettings {
@@ -84,6 +87,7 @@ function cloneSettings(settings: AppSettings): AppSettings {
     signin: { ...settings.signin },
     updates: { ...settings.updates },
     display: { ...settings.display },
+    translation: { ...settings.translation },
   };
 }
 
@@ -101,6 +105,24 @@ const storageLocations = [
   { label: "内部存储", value: false },
   { label: "外部存储", value: true },
 ];
+const translationProviders = [
+  { label: "Google Translate（免费）", value: "googleFree" },
+  { label: "DeepL Free（免费，非官方）", value: "deeplFree" },
+  { label: "腾讯 TranSmart（免费，非官方）", value: "tencentTransmart" },
+  { label: "Google Cloud Translation（官方 API）", value: "googleCloud" },
+];
+const translationProviderHint = computed(() => {
+  switch (draft.translation.provider) {
+    case "googleFree":
+      return "使用 Google Translate 公开网页翻译服务，无需 API 密钥；属于非官方接口，可能限流或变更。";
+    case "deeplFree":
+      return "使用 DeepL Free 公开网页端点，无需 API 密钥；属于逆向实现，可能临时限制当前网络或变更。";
+    case "tencentTransmart":
+      return "使用腾讯 TranSmart 网页翻译服务，无需 API 密钥；属于非官方接口，可能限流或变更。";
+    case "googleCloud":
+      return "使用 Google Cloud 官方 Translation API，需要 API 密钥；超出免费额度后可能产生费用。";
+  }
+});
 
 watch(
   () => props.settings,
@@ -370,53 +392,74 @@ function updateActionLabel() {
           <section class="settings-group">
             <header class="settings-group-header">
               <span class="settings-group-icon"><BookOpenText :size="16" /></span>
-              <strong>Google 翻译</strong>
-              <small>{{ googleTranslationConfigured ? "已配置" : "未配置" }}</small>
+              <strong>翻译服务</strong>
+              <small>
+                {{
+                  draft.translation.provider === "googleCloud"
+                    ? googleTranslationConfigured ? "Cloud API 已配置" : "需要 API 密钥"
+                    : "无需 API 密钥"
+                }}
+              </small>
             </header>
             <div class="setting-row">
               <div class="setting-info">
-                <strong>Cloud Translation API 密钥</strong>
-                <small>
-                  密钥仅保存在系统凭据存储中，不会写入普通设置文件。阅读章节文本会发送至 Google Cloud Translation，
-                  费用由你的 Google Cloud 项目承担；建议将 API 密钥限制为 Cloud Translation API。
-                </small>
+                <strong>翻译提供方</strong>
+                <small>{{ translationProviderHint }}</small>
               </div>
-            </div>
-            <div class="setting-row">
-              <label class="setting-control translation-key-control">
-                <input
-                  v-model="googleTranslationKeyDraft"
-                  type="password"
-                  autocomplete="off"
-                  spellcheck="false"
-                  placeholder="粘贴 Google API 密钥"
-                  aria-label="Google Cloud Translation API 密钥"
+              <div class="setting-control">
+                <SettingSelect
+                  v-model="draft.translation.provider"
+                  :options="translationProviders"
+                  label="翻译提供方"
                 />
-              </label>
-              <button
-                class="secondary-button"
-                type="button"
-                :disabled="translationSaving || !googleTranslationKeyDraft.trim()"
-                @click="saveGoogleTranslationKey"
-              >
-                <LoaderCircle v-if="translationSaving" class="spin" :size="16" />
-                <Save v-else :size="16" />
-                {{ translationSaving ? "保存中" : "保存密钥" }}
-              </button>
-            </div>
-            <div v-if="googleTranslationConfigured" class="setting-row">
-              <div class="setting-info">
-                <strong>移除密钥</strong>
-                <small>移除后，阅读器翻译和英文 EPUB 导出将不可用。</small>
               </div>
-              <button
-                class="permission-button"
-                type="button"
-                :disabled="translationSaving"
-                @click="emit('clearTranslationKey')"
-              >
-                移除
-              </button>
+            </div>
+            <div v-if="draft.translation.provider === 'googleCloud'">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Google Cloud Translation API 密钥</strong>
+                  <small>
+                    密钥仅保存在系统凭据存储中，不会写入普通设置文件。阅读章节文本会发送至 Google Cloud Translation；
+                    超出免费额度后可能产生费用，建议将 API 密钥限制为 Cloud Translation API。
+                  </small>
+                </div>
+              </div>
+              <div class="setting-row">
+                <label class="setting-control translation-key-control">
+                  <input
+                    v-model="googleTranslationKeyDraft"
+                    type="password"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="粘贴 Google API 密钥"
+                    aria-label="Google Cloud Translation API 密钥"
+                  />
+                </label>
+                <button
+                  class="secondary-button"
+                  type="button"
+                  :disabled="translationSaving || !googleTranslationKeyDraft.trim()"
+                  @click="saveGoogleTranslationKey"
+                >
+                  <LoaderCircle v-if="translationSaving" class="spin" :size="16" />
+                  <Save v-else :size="16" />
+                  {{ translationSaving ? "保存中" : "保存密钥" }}
+                </button>
+              </div>
+              <div v-if="googleTranslationConfigured" class="setting-row">
+                <div class="setting-info">
+                  <strong>移除密钥</strong>
+                  <small>移除后，Google Cloud 翻译不可用；其他免费提供方不受影响。</small>
+                </div>
+                <button
+                  class="permission-button"
+                  type="button"
+                  :disabled="translationSaving"
+                  @click="emit('clearTranslationKey')"
+                >
+                  移除
+                </button>
+              </div>
             </div>
           </section>
           <section v-if="!isAndroid" class="settings-group">

@@ -34,6 +34,9 @@ pub(crate) struct AppSettings {
     /// 显示与动画选项。
     #[serde(default)]
     pub(crate) display: DisplaySettings,
+    /// 阅读器与 EPUB 翻译服务。
+    #[serde(default)]
+    pub(crate) translation: TranslationSettings,
 }
 
 /// 下载请求限流与过程文件选项。
@@ -144,6 +147,42 @@ impl Default for DisplaySettings {
 
 fn default_peak_refresh_rate() -> bool {
     true
+}
+
+/// 翻译服务选择。免费网页服务使用消费端点；Google Cloud 使用官方 API。
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum TranslationProvider {
+    /// Google Translate 网页端点，无需 API 密钥。
+    #[default]
+    GoogleFree,
+    /// DeepL Free 网页端点，无需 API 密钥。
+    DeeplFree,
+    /// 腾讯 TranSmart 网页端点，无需 API 密钥。
+    TencentTransmart,
+    /// Google Cloud Translation 官方 API，需要用户自己的 API 密钥。
+    GoogleCloud,
+}
+
+impl TranslationProvider {
+    /// 稳定的缓存命名空间，切换服务时不复用其他服务的译文。
+    pub(crate) fn cache_id(self) -> &'static str {
+        match self {
+            Self::GoogleFree => "google-free",
+            Self::DeeplFree => "deepl-free",
+            Self::TencentTransmart => "tencent-transmart",
+            Self::GoogleCloud => "google-cloud",
+        }
+    }
+}
+
+/// 阅读器与 EPUB 翻译设置。
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TranslationSettings {
+    /// 旧版设置文件没有此字段时默认使用 Google 免费服务。
+    #[serde(default)]
+    pub(crate) provider: TranslationProvider,
 }
 
 /// 读取或更新正文恢复字典后返回的结果。

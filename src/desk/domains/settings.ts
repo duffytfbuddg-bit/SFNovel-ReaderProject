@@ -39,6 +39,9 @@ function defaultSettings(): AppSettings {
     display: {
       peakRefreshRate: true,
     },
+    translation: {
+      provider: "googleFree",
+    },
   };
 }
 

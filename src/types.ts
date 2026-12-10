@@ -310,6 +310,15 @@ export type UpdateSettings = {
 export type DisplaySettings = {
   peakRefreshRate: boolean;
 };
+/** 翻译提供方，与 Rust TranslationProvider 的 camelCase 序列化名称一致。 */
+export type TranslationProvider =
+  | "googleFree"
+  | "deeplFree"
+  | "tencentTransmart"
+  | "googleCloud";
+export type TranslationSettings = {
+  provider: TranslationProvider;
+};
 /** 应用设置按功能分类，持久化到单个 settings.json。 */
 export type AppSettings = {
   download: DownloadSettings;
@@ -318,6 +327,7 @@ export type AppSettings = {
   signin: SigninSettings;
   updates: UpdateSettings;
   display: DisplaySettings;
+  translation: TranslationSettings;
 };
 
 /**
