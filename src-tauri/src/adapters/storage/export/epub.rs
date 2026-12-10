@@ -104,7 +104,7 @@ fn write_chapters(
         ));
         let mut chapter_images = HashMap::new();
         for line in chapter.content.lines() {
-            let Some((alt, source)) = parse_markdown_image(line) else {
+            let Some((_alt, source)) = parse_markdown_image(line) else {
                 continue;
             };
             if chapter_images.contains_key(source) {
@@ -122,7 +122,7 @@ fn write_chapters(
             };
             let image_index = toc
                 .manifest
-                .matches("media-type=\\"image/")
+                .matches("media-type=\"image/")
                 .count()
                 + 1;
             let image_id = format!("image-{image_index}");
@@ -134,7 +134,7 @@ fn write_chapters(
                 ))
             })?;
             toc.manifest.push_str(&format!(
-                "<item id=\\"{image_id}\\" href=\\"{image_href}\\" media-type=\\"{media_type}\\"/>"
+                "<item id=\"{image_id}\" href=\"{image_href}\" media-type=\"{media_type}\"/>"
             ));
             write_entry(
                 archive,
@@ -144,7 +144,6 @@ fn write_chapters(
                 "EPUB 插图",
             )?;
             chapter_images.insert(source.to_string(), image_href);
-            let _ = alt;
         }
         write_entry(
             archive,
@@ -176,7 +175,7 @@ fn chapter_page(
                     .get(source)
                     .map(|href| {
                         format!(
-                            "<img src=\\"{}\\" alt=\\"{}\\"/>",
+                            "<img src=\"{}\" alt=\"{}\"/>",
                             xml(href),
                             xml(alt)
                         )
@@ -188,7 +187,7 @@ fn chapter_page(
         .collect::<Vec<_>>()
         .join("<br/>");
     format!(
-        "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?><!DOCTYPE html><html xmlns=\\"http://www.w3.org/1999/xhtml\\" xml:lang=\\"{language}\\"><head><meta charset=\\"utf-8\\"/><title>{title}</title></head><body><h1>{title}</h1><p>{body}</p></body></html>",
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?><!DOCTYPE html><html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"{language}\"><head><meta charset=\"utf-8\"/><title>{title}</title></head><body><h1>{title}</h1><p>{body}</p></body></html>",
         title = xml(&chapter.title),
         language = xml(language),
     )
@@ -208,7 +207,7 @@ fn parse_markdown_image(line: &str) -> Option<(&str, &str)> {
 
 /// Resolve an image source only when it stays inside the book's `imgs` directory.
 fn safe_local_image_path(source: &str) -> Option<PathBuf> {
-    let normalized = source.replace('\\\\', "/");
+    let normalized = source.replace('\\', "/");
     let relative = normalized.strip_prefix("imgs/")?;
     let path = Path::new(relative);
     if path.as_os_str().is_empty()
@@ -255,8 +254,8 @@ fn package(data: &ExportData, toc: &Toc) -> String {
         xml(&data.language),
         xml(&data.description),
         toc.manifest,
-        language = xml(&data.language),
         toc.spine,
+        language = xml(&data.language),
     )
 }
 
