@@ -22,7 +22,7 @@ let flushing = false;
 function skipped(element: Element | null): boolean {
   return Boolean(
     element?.closest(
-      "script, style, noscript, textarea, input, code, pre, [contenteditable='true'], .chapter-text, .reader-stage, .reader-heading",
+      "script, style, noscript, textarea, input, code, pre, [contenteditable='true'], [data-translation-skip], .chapter-text",
     ),
   );
 }

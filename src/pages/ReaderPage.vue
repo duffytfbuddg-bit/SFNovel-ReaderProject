@@ -775,7 +775,7 @@ onBeforeUnmount(() => {
         class="chapter-content"
         :style="{ fontSize: `${fontSize}px`, lineHeight }"
       >
-        <h1 class="chapter-title">{{ displayChapterTitle }}</h1>
+        <h1 class="chapter-title" data-translation-skip>{{ displayChapterTitle }}</h1>
         <template v-for="(part, index) in displayChapterParts" :key="index">
           <img
             v-if="part.type === 'image'"
@@ -802,7 +802,7 @@ onBeforeUnmount(() => {
           >
             <ChevronLeft :size="26" />
           </button>
-          <strong>{{ displayChapterTitle }}</strong>
+          <strong data-translation-skip>{{ displayChapterTitle }}</strong>
         </header>
         <div
           v-show="!controlsVisible"
@@ -816,6 +816,7 @@ onBeforeUnmount(() => {
     </main>
 
     <ReaderChrome
+      :translation-managed="true"
       :visible="controlsVisible"
       :subtitle="displayChapterVolume"
       :title="displayChapterTitle"
