@@ -121,6 +121,13 @@ watch(
   { immediate: true },
 );
 
+function saveGoogleTranslationKey() {
+  const apiKey = googleTranslationKeyDraft.value;
+  if (!apiKey.trim()) return;
+  googleTranslationKeyDraft.value = "";
+  emit("saveTranslationKey", apiKey);
+}
+
 function resetDraft() {
   Object.assign(draft, cloneSettings(defaultSettings));
 }
@@ -390,7 +397,7 @@ function updateActionLabel() {
                 class="secondary-button"
                 type="button"
                 :disabled="translationSaving || !googleTranslationKeyDraft.trim()"
-                @click="emit('saveTranslationKey', googleTranslationKeyDraft)"
+                @click="saveGoogleTranslationKey"
               >
                 <LoaderCircle v-if="translationSaving" class="spin" :size="16" />
                 <Save v-else :size="16" />
