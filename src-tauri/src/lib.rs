@@ -41,8 +41,8 @@ fn show_main_window(app: &tauri::AppHandle) {
 #[cfg(not(target_os = "android"))]
 /// 创建桌面系统托盘及菜单。
 fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "显示主窗口", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", "Show main window", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &quit])?;
     let mut tray = TrayIconBuilder::new()
         .tooltip("SF Novel Flow")
@@ -130,6 +130,7 @@ pub fn run() {
             adapters::auto_signin::spawn(handle.clone());
             Ok(())
         })
+        .plugin(tauri_plugin_keyring_store::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_opener::Builder::default()
@@ -193,6 +194,9 @@ pub fn run() {
             commands::reading::load_online_text_chapter,
             commands::reading::load_online_comic_chapter,
             commands::reading::load_online_audio_track,
+            commands::translation::set_google_translation_api_key,
+            commands::translation::has_google_translation_api_key,
+            commands::translation::translate_reader_segments,
             commands::library::get_local_book,
             commands::library::get_local_chapter,
             commands::library::get_local_comic_chapter,

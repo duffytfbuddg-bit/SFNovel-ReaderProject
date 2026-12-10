@@ -64,6 +64,30 @@ function title(media: MediaType) {
             ><span class="option-count">{{ props.textChapterCount }} 章</span>
           </button>
           <button
+            class="export-option translation-export-option"
+            :disabled="!props.textChapterCount || Boolean(props.exporting)"
+            @click="emit('export', 'epub-english')"
+          >
+            <span class="option-icon"><FileDown :size="20" /></span>
+            <span class="option-copy">
+              <strong>English EPUB</strong>
+              <small>Google 翻译，仅英文正文</small>
+            </span>
+            <span class="option-count">{{ props.textChapterCount }} 章</span>
+          </button>
+          <button
+            class="export-option translation-export-option"
+            :disabled="!props.textChapterCount || Boolean(props.exporting)"
+            @click="emit('export', 'epub-bilingual')"
+          >
+            <span class="option-icon"><FileDown :size="20" /></span>
+            <span class="option-copy">
+              <strong>双语 EPUB</strong>
+              <small>保留中文并附英文翻译</small>
+            </span>
+            <span class="option-count">{{ props.textChapterCount }} 章</span>
+          </button>
+          <button
             class="export-option"
             :disabled="!props.textChapterCount || Boolean(props.exporting)"
             @click="emit('export', 'markdown')"

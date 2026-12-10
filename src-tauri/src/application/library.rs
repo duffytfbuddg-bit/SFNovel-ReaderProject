@@ -119,7 +119,7 @@ impl<'a, S: LibraryStore> LibraryService<'a, S> {
         format: &str,
         output_path: &str,
     ) -> AppResult<ExportFile> {
-        if !matches!(format, "epub" | "markdown" | "txt" | "audio" | "comic") {
+        if !matches!(format, "epub" | "epub-english" | "epub-bilingual" | "markdown" | "txt" | "audio" | "comic") {
             return Err(AppError::invalid_input("不支持的导出格式"));
         }
         self.store.export(name, format, output_path).await

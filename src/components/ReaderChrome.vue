@@ -19,11 +19,12 @@ export type ReaderAction = {
  */
 import { ChevronLeft } from "@lucide/vue";
 
-defineProps<{
+const props = defineProps<{
   visible: boolean;
   title: string;
   subtitle?: string;
   actions: ReaderAction[];
+  translationManaged?: boolean;
 }>();
 const emit = defineEmits<{ back: []; action: [key: string] }>();
 </script>
@@ -44,7 +45,7 @@ const emit = defineEmits<{ back: []; action: [key: string] }>();
       >
         <ChevronLeft :size="21" />
       </button>
-      <div class="reader-heading">
+      <div class="reader-heading" :data-translation-skip="props.translationManaged ? '' : undefined">
         <small v-if="subtitle">{{ subtitle }}</small>
         <strong>{{ title }}</strong>
       </div>

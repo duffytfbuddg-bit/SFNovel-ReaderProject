@@ -127,7 +127,7 @@ pub(crate) async fn ensure_external_storage_access(app: tauri::AppHandle) -> App
 /// # 参数
 /// - `app`：Tauri 应用句柄。
 /// - `name`：本地书籍目录名。
-/// - `format`：`epub`、`markdown`、`txt`、`audio` 或 `comic`。
+/// - `format`：`epub`、`epub-english`、`epub-bilingual`、`markdown`、`txt`、`audio` 或 `comic`。
 /// - `output_path`：导出目标路径。
 ///
 /// # 错误

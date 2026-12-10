@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import { reportError } from "./composables/useToast";
 import { router } from "./router";
+import { startEnglishUiTranslation } from "./utils/english-ui";
 import "./styles.css";
 
 const app = createApp(App);
@@ -27,3 +28,4 @@ window.addEventListener("unhandledrejection", (event) => {
 });
 
 app.use(router).mount("#app");
+void startEnglishUiTranslation();

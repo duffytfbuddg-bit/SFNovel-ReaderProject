@@ -14,7 +14,7 @@ import {
 } from "@lucide/vue";
 import { computed, reactive, ref, watch } from "vue";
 import type { BackgroundPending, UpdateStatus } from "../desk";
-import type { AppSettings, BackgroundPermissions } from "../types";
+import type { AppSettings, BackgroundPermissions, TranslationProvider } from "../types";
 import ModalShell from "./ModalShell.vue";
 import SettingSelect from "./SettingSelect.vue";
 
@@ -30,6 +30,8 @@ const props = defineProps<{
   updateVersion?: string;
   background?: BackgroundPermissions;
   backgroundPending: BackgroundPending;
+  googleTranslationConfigured: boolean;
+  translationSaving: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -41,6 +43,8 @@ const emit = defineEmits<{
   openAppSettings: [];
   requestBatteryOptimization: [];
   requestNotificationPermission: [];
+  saveTranslationKey: [apiKey: string];
+  clearTranslationKey: [];
 }>();
 
 // 保存进行中不关闭，避免设置已提交却仍留在页面上。
@@ -70,6 +74,9 @@ const defaultSettings: AppSettings = {
   display: {
     peakRefreshRate: true,
   },
+  translation: {
+    provider: "googleFree",
+  },
 };
 
 function cloneSettings(settings: AppSettings): AppSettings {
@@ -80,12 +87,14 @@ function cloneSettings(settings: AppSettings): AppSettings {
     signin: { ...settings.signin },
     updates: { ...settings.updates },
     display: { ...settings.display },
+    translation: { ...settings.translation },
   };
 }
 
 // 使用本地草稿编辑，只有提交表单时才将设置发送给后端。
 const draft = reactive<AppSettings>(cloneSettings(props.settings));
 const dictionaryChapterDraft = ref(props.dictionaryChapterId);
+const googleTranslationKeyDraft = ref("");
 const isAndroid = /Android/i.test(navigator.userAgent);
 const isWindows = /Windows/i.test(navigator.userAgent);
 const closeActions = [
@@ -96,11 +105,41 @@ const storageLocations = [
   { label: "内部存储", value: false },
   { label: "外部存储", value: true },
 ];
+const translationProviders: Array<{ label: string; value: TranslationProvider }> = [
+  { label: "Google Translate（免费）", value: "googleFree" },
+  { label: "DeepL Free（免费，非官方）", value: "deeplFree" },
+  { label: "腾讯 TranSmart（免费，非官方）", value: "tencentTransmart" },
+  { label: "Google Cloud Translation（官方 API）", value: "googleCloud" },
+];
+function setTranslationProvider(event: Event) {
+  const selected = (event.target as HTMLSelectElement).value as TranslationProvider;
+  if (translationProviders.some((provider) => provider.value === selected)) {
+    draft.translation.provider = selected;
+  }
+}
+const translationProviderHint = computed(() => {
+  switch (draft.translation.provider) {
+    case "googleFree":
+      return "使用 Google Translate 公开网页翻译服务，无需 API 密钥；属于非官方接口，可能限流或变更。";
+    case "deeplFree":
+      return "使用 DeepL Free 公开网页端点，无需 API 密钥；属于逆向实现，可能临时限制当前网络或变更。";
+    case "tencentTransmart":
+      return "使用腾讯 TranSmart 网页翻译服务，无需 API 密钥；属于非官方接口，可能限流或变更。";
+    case "googleCloud":
+      return "使用 Google Cloud 官方 Translation API，需要 API 密钥；超出免费额度后可能产生费用。";
+  }
+});
 
 watch(
   () => props.settings,
   (settings) => Object.assign(draft, cloneSettings(settings)),
   { deep: true, immediate: true },
+);
+watch(
+  () => props.open,
+  (opened) => {
+    if (opened) googleTranslationKeyDraft.value = "";
+  },
 );
 watch(
   () => props.dictionaryChapterId,
@@ -109,6 +148,13 @@ watch(
   },
   { immediate: true },
 );
+
+function saveGoogleTranslationKey() {
+  const apiKey = googleTranslationKeyDraft.value;
+  if (!apiKey.trim()) return;
+  googleTranslationKeyDraft.value = "";
+  emit("saveTranslationKey", apiKey);
+}
 
 function resetDraft() {
   Object.assign(draft, cloneSettings(defaultSettings));
@@ -347,6 +393,88 @@ function updateActionLabel() {
                 <RefreshCw v-else :size="16" />
                 {{ dictionaryUpdating ? "正在比对" : "更新字典" }}
               </button>
+            </div>
+          </section>
+          <section class="settings-group">
+            <header class="settings-group-header">
+              <span class="settings-group-icon"><BookOpenText :size="16" /></span>
+              <strong>翻译服务</strong>
+              <small>
+                {{
+                  draft.translation.provider === "googleCloud"
+                    ? googleTranslationConfigured ? "Cloud API 已配置" : "需要 API 密钥"
+                    : "无需 API 密钥"
+                }}
+              </small>
+            </header>
+            <div class="setting-row">
+              <div class="setting-info">
+                <strong>翻译提供方</strong>
+                <small>{{ translationProviderHint }}</small>
+              </div>
+              <div class="setting-control">
+                <select
+                  class="translation-provider-select"
+                  :value="draft.translation.provider"
+                  aria-label="翻译提供方"
+                  @change="setTranslationProvider"
+                >
+                  <option
+                    v-for="provider in translationProviders"
+                    :key="provider.value"
+                    :value="provider.value"
+                  >
+                    {{ provider.label }}
+                  </option>
+                </select>
+              </div>
+            </div>
+            <div v-if="draft.translation.provider === 'googleCloud'">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Google Cloud Translation API 密钥</strong>
+                  <small>
+                    密钥仅保存在系统凭据存储中，不会写入普通设置文件。阅读章节文本会发送至 Google Cloud Translation；
+                    超出免费额度后可能产生费用，建议将 API 密钥限制为 Cloud Translation API。
+                  </small>
+                </div>
+              </div>
+              <div class="setting-row">
+                <label class="setting-control translation-key-control">
+                  <input
+                    v-model="googleTranslationKeyDraft"
+                    type="password"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="粘贴 Google API 密钥"
+                    aria-label="Google Cloud Translation API 密钥"
+                  />
+                </label>
+                <button
+                  class="secondary-button"
+                  type="button"
+                  :disabled="translationSaving || !googleTranslationKeyDraft.trim()"
+                  @click="saveGoogleTranslationKey"
+                >
+                  <LoaderCircle v-if="translationSaving" class="spin" :size="16" />
+                  <Save v-else :size="16" />
+                  {{ translationSaving ? "保存中" : "保存密钥" }}
+                </button>
+              </div>
+              <div v-if="googleTranslationConfigured" class="setting-row">
+                <div class="setting-info">
+                  <strong>移除密钥</strong>
+                  <small>移除后，Google Cloud 翻译不可用；其他免费提供方不受影响。</small>
+                </div>
+                <button
+                  class="permission-button"
+                  type="button"
+                  :disabled="translationSaving"
+                  @click="emit('clearTranslationKey')"
+                >
+                  移除
+                </button>
+              </div>
             </div>
           </section>
           <section v-if="!isAndroid" class="settings-group">
@@ -653,6 +781,21 @@ function updateActionLabel() {
   color: #987166;
   font-size: 12px;
 }
+.translation-provider-select {
+  width: min(250px, 48vw);
+  min-height: 42px;
+  border: 1px solid #efcfbf;
+  border-radius: 10px;
+  padding: 0 10px;
+  color: #624740;
+  background: #fffaf7;
+  font: inherit;
+}
+.translation-provider-select:focus-visible {
+  border-color: var(--theme-color);
+  outline: 2px solid color-mix(in srgb, var(--theme-color) 24%, transparent);
+  outline-offset: 1px;
+}
 .version-label {
   color: #8d5948;
   font-size: 12px;
@@ -916,6 +1059,11 @@ input[type="checkbox"] {
     min-height: 38px;
     border-radius: 9px;
     padding: 0 10px;
+    font-size: 12px;
+  }
+  .translation-provider-select {
+    width: min(220px, 54vw);
+    min-height: 38px;
     font-size: 12px;
   }
   .toggle {

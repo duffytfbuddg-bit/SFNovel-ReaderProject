@@ -310,6 +310,15 @@ export type UpdateSettings = {
 export type DisplaySettings = {
   peakRefreshRate: boolean;
 };
+/** 翻译提供方，与 Rust TranslationProvider 的 camelCase 序列化名称一致。 */
+export type TranslationProvider =
+  | "googleFree"
+  | "deeplFree"
+  | "tencentTransmart"
+  | "googleCloud";
+export type TranslationSettings = {
+  provider: TranslationProvider;
+};
 /** 应用设置按功能分类，持久化到单个 settings.json。 */
 export type AppSettings = {
   download: DownloadSettings;
@@ -318,6 +327,7 @@ export type AppSettings = {
   signin: SigninSettings;
   updates: UpdateSettings;
   display: DisplaySettings;
+  translation: TranslationSettings;
 };
 
 /**
@@ -326,7 +336,7 @@ export type AppSettings = {
  * `epub` / `markdown` / `txt` 只适用于文字作品，`audio` / `comic` 分别对应
  * 有声与漫画作品的打包导出。
  */
-export type ExportFormat = "epub" | "markdown" | "txt" | "audio" | "comic";
+export type ExportFormat = "epub" | "epub-english" | "epub-bilingual" | "markdown" | "txt" | "audio" | "comic";
 
 /** 作品的内容形态：文字小说、有声、漫画。 */
 export type MediaType = "novel" | "audio" | "comic";

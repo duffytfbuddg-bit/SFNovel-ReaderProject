@@ -39,6 +39,9 @@ function defaultSettings(): AppSettings {
     display: {
       peakRefreshRate: true,
     },
+    translation: {
+      provider: "googleFree",
+    },
   };
 }
 
@@ -48,6 +51,8 @@ export function createSettingsDesk(notify: Notify) {
   const settingsSaving = ref(false);
   const contentDictionarySize = ref(0);
   const contentDictionaryUpdating = ref(false);
+  const googleTranslationConfigured = ref(false);
+  const translationSaving = ref(false);
   const contentDictionaryChapterId = ref(8436696);
   /** Android 后台运行权限的最新读取结果；未读取过时为空。 */
   const backgroundPermissions = ref<BackgroundPermissions>();
@@ -84,8 +89,12 @@ export function createSettingsDesk(notify: Notify) {
     settingsOpen.value = true;
     try {
       await Promise.all([loadSettings(), loadBackgroundPermissions()]);
-      const dictionary = await invoke<{ size: number }>("get_content_dictionary");
+      const [dictionary, configured] = await Promise.all([
+        invoke<{ size: number }>("get_content_dictionary"),
+        invoke<boolean>("has_google_translation_api_key"),
+      ]);
       contentDictionarySize.value = dictionary.size;
+      googleTranslationConfigured.value = configured;
     } catch (error) {
       notify(nativeErrorMessage(error, "读取设置失败"), "error");
     }
@@ -181,6 +190,40 @@ export function createSettingsDesk(notify: Notify) {
     }
   }
 
+  async function saveGoogleTranslationKey(apiKey: string) {
+    if (!apiKey.trim()) {
+      notify("请输入 Google Cloud Translation API 密钥");
+      return;
+    }
+    translationSaving.value = true;
+    try {
+      googleTranslationConfigured.value = await invoke<boolean>(
+        "set_google_translation_api_key",
+        { apiKey },
+      );
+      notify("Google 翻译密钥已安全保存");
+    } catch (error) {
+      notify(nativeErrorMessage(error, "保存 Google 翻译密钥失败"), "error");
+    } finally {
+      translationSaving.value = false;
+    }
+  }
+
+  async function clearGoogleTranslationKey() {
+    translationSaving.value = true;
+    try {
+      googleTranslationConfigured.value = await invoke<boolean>(
+        "set_google_translation_api_key",
+        { apiKey: "" },
+      );
+      notify("Google 翻译密钥已删除");
+    } catch (error) {
+      notify(nativeErrorMessage(error, "删除 Google 翻译密钥失败"), "error");
+    } finally {
+      translationSaving.value = false;
+    }
+  }
+
   async function saveSettings(value: AppSettings) {
     settingsSaving.value = true;
     try {
@@ -222,6 +265,8 @@ export function createSettingsDesk(notify: Notify) {
     contentDictionarySize,
     contentDictionaryUpdating,
     contentDictionaryChapterId,
+    googleTranslationConfigured,
+    translationSaving,
     backgroundPermissions,
     backgroundPending,
     loadSettings,
@@ -232,6 +277,8 @@ export function createSettingsDesk(notify: Notify) {
     requestBatteryOptimization,
     requestNotificationPermission,
     updateContentDictionary,
+    saveGoogleTranslationKey,
+    clearGoogleTranslationKey,
     saveSettings,
     setAutoSignin,
   };
