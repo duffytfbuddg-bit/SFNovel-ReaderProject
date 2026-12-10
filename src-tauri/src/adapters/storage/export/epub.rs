@@ -349,6 +349,34 @@ mod tests {
     }
 
     #[test]
+    fn epub_export_uses_requested_language_and_embeds_local_images() {
+        let dir = TempDir::new("epub-translated-assets");
+        let mut data = sample_data(dir.join("audio"));
+        data.language = "en".to_string();
+        std::fs::create_dir_all(&data.image_directory).expect("创建图片目录");
+        std::fs::write(data.image_directory.join("scene.png"), b"png-bytes")
+            .expect("写入示例图片");
+        data.chapters[0]
+            .content
+            .push_str("\\n![Scene](imgs/scene.png)");
+        let target = dir.join("translated.epub");
+
+        write(&target, &data).expect("导出英文 EPUB");
+
+        let package = archive_entry(&target, "OEBPS/content.opf");
+        assert!(package.contains("<dc:language>en</dc:language>"));
+        assert!(package.contains("xml:lang=\\"en\\""));
+        assert!(package.contains("href=\\"images/image-0001.png\\""));
+        let chapter = archive_entry(&target, "OEBPS/chapter-0001.xhtml");
+        assert!(chapter.contains("xml:lang=\\"en\\""));
+        assert!(chapter.contains("<img src=\\"images/image-0001.png\\" alt=\\"Scene\\"/>"));
+        assert_eq!(
+            archive_entry(&target, "OEBPS/images/image-0001.png"),
+            "png-bytes"
+        );
+    }
+
+    #[test]
     fn epub_escapes_xml_special_characters() {
         let dir = TempDir::new("epub-escape");
         let mut data = sample_data(dir.join("audio"));
