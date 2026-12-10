@@ -365,11 +365,11 @@ mod tests {
 
         let package = archive_entry(&target, "OEBPS/content.opf");
         assert!(package.contains("<dc:language>en</dc:language>"));
-        assert!(package.contains("xml:lang=\\"en\\""));
-        assert!(package.contains("href=\\"images/image-0001.png\\""));
+        assert!(package.contains("xml:lang=\"en\""));
+        assert!(package.contains("href=\"images/image-0001.png\""));
         let chapter = archive_entry(&target, "OEBPS/chapter-0001.xhtml");
-        assert!(chapter.contains("xml:lang=\\"en\\""));
-        assert!(chapter.contains("<img src=\\"images/image-0001.png\\" alt=\\"Scene\\"/>"));
+        assert!(chapter.contains("xml:lang=\"en\""));
+        assert!(chapter.contains("<img src=\"images/image-0001.png\" alt=\"Scene\"/>"));
         assert_eq!(
             archive_entry(&target, "OEBPS/images/image-0001.png"),
             "png-bytes"
