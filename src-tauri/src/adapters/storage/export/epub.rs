@@ -3,8 +3,10 @@
 use super::{create_archive, deflated, finish_archive, write_entry, ExportData};
 use crate::domain::error::AppResult;
 use crate::domain::library::StoredChapter;
+use std::collections::HashMap;
+use std::fs;
 use std::fs::File;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 use zip::write::SimpleFileOptions;
 use zip::ZipWriter;
 
@@ -46,7 +48,13 @@ pub(super) fn write(target: &Path, data: &ExportData) -> AppResult<()> {
         CONTAINER.as_bytes(),
         "EPUB",
     )?;
-    let toc = write_chapters(&mut archive, compressed, &data.chapters, &data.language)?;
+    let toc = write_chapters(
+        &mut archive,
+        compressed,
+        &data.chapters,
+        &data.language,
+        &data.image_directory,
+    )?;
     write_entry(
         &mut archive,
         "OEBPS/nav.xhtml",
@@ -75,6 +83,7 @@ fn write_chapters(
     options: SimpleFileOptions,
     chapters: &[StoredChapter],
     language: &str,
+    image_directory: &Path,
 ) -> AppResult<Toc> {
     let mut toc = Toc {
         manifest: String::from(
@@ -93,11 +102,55 @@ fn write_chapters(
             "<li><a href=\"{file_name}\">{}</a></li>",
             xml(&chapter.title)
         ));
+        let mut chapter_images = HashMap::new();
+        for line in chapter.content.lines() {
+            let Some((alt, source)) = parse_markdown_image(line) else {
+                continue;
+            };
+            if chapter_images.contains_key(source) {
+                continue;
+            }
+            let Some(relative_path) = safe_local_image_path(source) else {
+                continue;
+            };
+            let source_path = image_directory.join(&relative_path);
+            if !source_path.is_file() {
+                continue;
+            }
+            let Some((extension, media_type)) = image_type(&source_path) else {
+                continue;
+            };
+            let image_index = toc
+                .manifest
+                .matches("media-type=\\"image/")
+                .count()
+                + 1;
+            let image_id = format!("image-{image_index}");
+            let image_href = format!("images/image-{image_index:04}.{extension}");
+            let image_bytes = fs::read(&source_path).map_err(|error| {
+                crate::domain::error::AppError::storage(format!(
+                    "无法读取 EPUB 插图 {}：{error}",
+                    source_path.display()
+                ))
+            })?;
+            toc.manifest.push_str(&format!(
+                "<item id=\\"{image_id}\\" href=\\"{image_href}\\" media-type=\\"{media_type}\\"/>"
+            ));
+            write_entry(
+                archive,
+                &format!("OEBPS/{image_href}"),
+                options,
+                &image_bytes,
+                "EPUB 插图",
+            )?;
+            chapter_images.insert(source.to_string(), image_href);
+            let _ = alt;
+        }
         write_entry(
             archive,
             &format!("OEBPS/{file_name}"),
             options,
-            chapter_page(chapter, language).as_bytes(),
+            chapter_page(chapter, language, &chapter_images).as_bytes(),
             "EPUB",
         )?;
     }
@@ -108,19 +161,75 @@ fn write_chapters(
 ///
 /// # 参数
 /// - `chapter`：待渲染的章节。
-fn chapter_page(chapter: &StoredChapter, language: &str) -> String {
+fn chapter_page(
+    chapter: &StoredChapter,
+    language: &str,
+    images: &HashMap<String, String>,
+) -> String {
     let body = chapter
         .content
         .lines()
         .filter(|line| !line.trim_start().starts_with("## "))
-        .map(xml)
+        .map(|line| {
+            if let Some((alt, source)) = parse_markdown_image(line) {
+                return images
+                    .get(source)
+                    .map(|href| {
+                        format!(
+                            "<img src=\\"{}\\" alt=\\"{}\\"/>",
+                            xml(href),
+                            xml(alt)
+                        )
+                    })
+                    .unwrap_or_else(|| xml(alt));
+            }
+            xml(line)
+        })
         .collect::<Vec<_>>()
         .join("<br/>");
     format!(
-        "<?xml version=\"1.0\" encoding=\"utf-8\"?><!DOCTYPE html><html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"{language}\"><head><meta charset=\"utf-8\"/><title>{title}</title></head><body><h1>{title}</h1><p>{body}</p></body></html>",
+        "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?><!DOCTYPE html><html xmlns=\\"http://www.w3.org/1999/xhtml\\" xml:lang=\\"{language}\\"><head><meta charset=\\"utf-8\\"/><title>{title}</title></head><body><h1>{title}</h1><p>{body}</p></body></html>",
         title = xml(&chapter.title),
         language = xml(language),
     )
+}
+
+/// Recognize the reader's local image syntax: `![alt](imgs/filename)`.
+fn parse_markdown_image(line: &str) -> Option<(&str, &str)> {
+    let trimmed = line.trim();
+    let inner = trimmed.strip_prefix("![")?;
+    let (alt, remainder) = inner.split_once("](")?;
+    let source = remainder.strip_suffix(')')?;
+    if source.is_empty() || source.contains('(') || source.contains(')') {
+        return None;
+    }
+    Some((alt, source))
+}
+
+/// Resolve an image source only when it stays inside the book's `imgs` directory.
+fn safe_local_image_path(source: &str) -> Option<PathBuf> {
+    let normalized = source.replace('\\\\', "/");
+    let relative = normalized.strip_prefix("imgs/")?;
+    let path = Path::new(relative);
+    if path.as_os_str().is_empty()
+        || !path
+            .components()
+            .all(|component| matches!(component, Component::Normal(_)))
+    {
+        return None;
+    }
+    Some(path.to_path_buf())
+}
+
+/// Return the extension and media type accepted by common EPUB readers.
+fn image_type(path: &Path) -> Option<(&'static str, &'static str)> {
+    match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
+        "jpg" | "jpeg" => Some(("jpg", "image/jpeg")),
+        "png" => Some(("png", "image/png")),
+        "gif" => Some(("gif", "image/gif")),
+        "webp" => Some(("webp", "image/webp")),
+        _ => None,
+    }
 }
 
 /// 生成导航文档。
