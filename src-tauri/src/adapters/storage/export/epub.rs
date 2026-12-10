@@ -143,9 +143,10 @@ fn package(data: &ExportData, toc: &Toc) -> String {
         "<?xml version=\"1.0\" encoding=\"utf-8\"?><package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"book-id\" xml:lang=\"{language}\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"book-id\">urn:uuid:local</dc:identifier><dc:title>{}</dc:title><dc:creator>{}</dc:creator><dc:language>{}</dc:language><dc:description>{}</dc:description></metadata><manifest>{}</manifest><spine>{}</spine></package>",
         xml(&data.title),
         xml(&data.author),
-        xml(&data.description),
         xml(&data.language),
+        xml(&data.description),
         toc.manifest,
+        language = xml(&data.language),
         toc.spine,
     )
 }
