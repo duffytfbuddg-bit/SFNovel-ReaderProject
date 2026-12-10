@@ -45,7 +45,7 @@ export function formatMonthDay(value?: string): string {
   if (!value) return "Unknown time";
   const date = new Date(value);
   return Number.isNaN(date.getTime())
-    ? "未知时间"
+    ? "Unknown time"
     : new Intl.DateTimeFormat("en-US", {
         month: "short",
         day: "numeric",
