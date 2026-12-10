@@ -377,8 +377,8 @@ function updateActionLabel() {
               <div class="setting-info">
                 <strong>Cloud Translation API 密钥</strong>
                 <small>
-                  密钥仅保存在系统凭据存储中，不会写入普通设置文件。
-                  需要在 Google Cloud 启用 Cloud Translation API 和计费。
+                  密钥仅保存在系统凭据存储中，不会写入普通设置文件。阅读章节文本会发送至 Google Cloud Translation，
+                  费用由你的 Google Cloud 项目承担；建议将 API 密钥限制为 Cloud Translation API。
                 </small>
               </div>
             </div>
