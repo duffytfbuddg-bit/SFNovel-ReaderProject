@@ -13,6 +13,7 @@ mod txt;
 use super::book::{read_book_manifest, read_chapter_store, read_comic_chapters};
 use super::paths::local_book_directory;
 use super::settings;
+use crate::adapters::translation;
 use crate::domain::content::normalize_chapter_text;
 use crate::domain::error::{AppError, AppResult};
 use crate::domain::library::{ExportFile, LibraryComicChapter, StoredChapter};
@@ -26,6 +27,8 @@ use zip::ZipWriter;
 #[derive(Clone, Copy)]
 enum ExportFormat {
     Epub,
+    EpubEnglish,
+    EpubBilingual,
     Markdown,
     Txt,
     Audio,
@@ -37,6 +40,8 @@ impl ExportFormat {
     fn parse(value: &str) -> Option<Self> {
         match value {
             "epub" => Some(Self::Epub),
+            "epub-english" => Some(Self::EpubEnglish),
+            "epub-bilingual" => Some(Self::EpubBilingual),
             "markdown" => Some(Self::Markdown),
             "txt" => Some(Self::Txt),
             "audio" => Some(Self::Audio),
@@ -48,7 +53,7 @@ impl ExportFormat {
     /// 导出文件的扩展名。
     fn extension(self) -> &'static str {
         match self {
-            Self::Epub => "epub",
+            Self::Epub | Self::EpubEnglish | Self::EpubBilingual => "epub",
             Self::Markdown | Self::Audio | Self::Comic => "zip",
             Self::Txt => "txt",
         }
@@ -58,6 +63,8 @@ impl ExportFormat {
     fn file_name(self, name: &str) -> String {
         match self {
             Self::Epub => format!("{name}.epub"),
+            Self::EpubEnglish => format!("{name}-English.epub"),
+            Self::EpubBilingual => format!("{name}-Bilingual.epub"),
             Self::Audio => format!("{name}-有声.zip"),
             Self::Comic => format!("{name}-漫画.zip"),
             Self::Markdown | Self::Txt => format!("{name}.{}", self.extension()),
@@ -67,7 +74,7 @@ impl ExportFormat {
     /// 按格式写出文件。
     fn write(self, target: &Path, data: &ExportData) -> AppResult<()> {
         match self {
-            Self::Epub => epub::write(target, data),
+            Self::Epub | Self::EpubEnglish | Self::EpubBilingual => epub::write(target, data),
             Self::Markdown => markdown::write(target, data),
             Self::Txt => txt::write(target, data),
             Self::Audio => audio::write(target, &data.audio_directory),
@@ -85,6 +92,8 @@ struct ExportData {
     chapters: Vec<StoredChapter>,
     audio_directory: PathBuf,
     comic_chapters: Vec<LibraryComicChapter>,
+    /// Language tag written to EPUB metadata and XHTML.
+    language: String,
 }
 
 impl ExportData {
@@ -115,7 +124,12 @@ pub(crate) async fn export(
 ) -> AppResult<ExportFile> {
     let format =
         ExportFormat::parse(format).ok_or_else(|| AppError::storage("不支持的导出格式"))?;
-    let data = load_export_data(app, name, format)?;
+    let mut data = load_export_data(app, name, format)?;
+    match format {
+        ExportFormat::EpubEnglish => translate_epub_data(app, &mut data, false).await?,
+        ExportFormat::EpubBilingual => translate_epub_data(app, &mut data, true).await?,
+        _ => {}
+    }
     let requested_path = output_path.trim();
     let is_document_uri = requested_path.starts_with("content://");
     let target = resolve_target(app, requested_path, format, is_document_uri)?;
@@ -172,9 +186,75 @@ fn load_export_data(
         chapters,
         audio_directory: directory.join("audio"),
         comic_chapters,
+        language: match format {
+            ExportFormat::EpubEnglish => "en",
+            ExportFormat::EpubBilingual => "mul",
+            _ => "zh-Hans",
+        }
+        .to_string(),
     };
     data.ensure_not_empty(format)?;
     Ok(data)
+}
+
+/// Translate EPUB metadata, chapter titles, and text while leaving structural Markdown
+/// (headings, image references, and code fences) untouched.
+async fn translate_epub_data(
+    app: &tauri::AppHandle,
+    data: &mut ExportData,
+    bilingual: bool,
+) -> AppResult<()> {
+    let metadata = translation::translate_segments(
+        app,
+        vec![data.title.clone(), data.description.clone()],
+    )
+    .await?;
+    if bilingual {
+        data.title = format!("{} / {}", data.title, metadata[0]);
+        data.description = format!("原文：{}\\n\\nEnglish: {}", data.description, metadata[1]);
+    } else {
+        data.title = metadata[0].clone();
+        data.description = metadata[1].clone();
+    }
+
+    for chapter in &mut data.chapters {
+        let original_title = chapter.title.clone();
+        let original_content = chapter.content.clone();
+        let lines: Vec<String> = original_content.lines().map(str::to_string).collect();
+        let mut segments = vec![original_title.clone()];
+        let mut line_indexes = Vec::new();
+        for (index, line) in lines.iter().enumerate() {
+            let trimmed = line.trim();
+            let structural = trimmed.is_empty()
+                || trimmed.starts_with("## ")
+                || trimmed.starts_with("![")
+                || trimmed.starts_with("{{image:")
+                || trimmed.starts_with("```")
+                || trimmed.starts_with("http://")
+                || trimmed.starts_with("https://");
+            if !structural {
+                line_indexes.push(index);
+                segments.push(line.clone());
+            }
+        }
+        let translated = translation::translate_segments(app, segments).await?;
+        let translated_title = translated.first().cloned().unwrap_or(original_title.clone());
+        let mut english_lines = lines;
+        for (translation_index, line_index) in line_indexes.into_iter().enumerate() {
+            english_lines[line_index] = translated.get(translation_index + 1).cloned().unwrap_or_default();
+        }
+        let english_content = english_lines.join("\\n");
+        if bilingual {
+            chapter.title = format!("{original_title} / {translated_title}");
+            chapter.content = format!(
+                "【原文】\\n{original_content}\\n\\n【English】\\n{english_content}"
+            );
+        } else {
+            chapter.title = translated_title;
+            chapter.content = english_content;
+        }
+    }
+    Ok(())
 }
 
 /// 解析导出目标路径，并校验扩展名。
