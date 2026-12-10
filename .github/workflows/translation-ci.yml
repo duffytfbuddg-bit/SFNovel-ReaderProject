@@ -28,10 +28,47 @@ jobs:
   rust-windows:
     name: Rust tests (Windows)
     runs-on: windows-latest
+    env:
+      OCR_MODEL_URL: https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx
+      OCR_MODEL_SHA256: 6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+      - name: Install dependencies
+        run: npm ci
+      - name: Download OCR recognition model
+        shell: pwsh
+        run: |
+          $modelPath = "src-tauri/resources/ocr-models/PP-OCRv6_rec_small.onnx"
+          New-Item -ItemType Directory -Force (Split-Path -Parent $modelPath) | Out-Null
+          Invoke-WebRequest -Uri $env:OCR_MODEL_URL -OutFile $modelPath
+          $actualHash = (Get-FileHash -Algorithm SHA256 $modelPath).Hash.ToLowerInvariant()
+          if ($actualHash -ne $env:OCR_MODEL_SHA256) {
+            throw "OCR recognition model checksum mismatch: $actualHash"
+          }
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.3.3
+      - name: Build and verify OCR worker
+        shell: pwsh
+        run: |
+          npm run ocr:build
+          $workerPath = "src-tauri/ocr-worker/ocr_worker.exe"
+          if (-not (Test-Path -LiteralPath $workerPath -PathType Leaf)) {
+            throw "OCR worker was not created: $workerPath"
+          }
+          if ((Get-Item -LiteralPath $workerPath).Length -eq 0) {
+            throw "OCR worker is empty: $workerPath"
+          }
       - name: Run native tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
