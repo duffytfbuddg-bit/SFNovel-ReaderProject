@@ -326,7 +326,7 @@ export type AppSettings = {
  * `epub` / `markdown` / `txt` 只适用于文字作品，`audio` / `comic` 分别对应
  * 有声与漫画作品的打包导出。
  */
-export type ExportFormat = "epub" | "markdown" | "txt" | "audio" | "comic";
+export type ExportFormat = "epub" | "epub-english" | "epub-bilingual" | "markdown" | "txt" | "audio" | "comic";
 
 /** 作品的内容形态：文字小说、有声、漫画。 */
 export type MediaType = "novel" | "audio" | "comic";
