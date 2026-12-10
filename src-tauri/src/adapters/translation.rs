@@ -91,7 +91,10 @@ pub(crate) async fn translate_segments(
 
     let serialized = serde_json::to_vec(&(SOURCE_LANGUAGE, TARGET_LANGUAGE, &segments))
         .map_err(|error| AppError::storage(format!("无法生成翻译缓存键：{error}")))?;
-    let digest = format!("{:x}", Md5::digest(&serialized));
+    let digest = Md5::digest(&serialized)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
     let cache_path = cache_path(app, &digest)?;
     if let Ok(bytes) = fs::read(&cache_path) {
         if let Ok(cached) = serde_json::from_slice::<TranslationCacheEntry>(&bytes) {
