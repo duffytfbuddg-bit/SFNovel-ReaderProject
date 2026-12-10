@@ -50,18 +50,18 @@ type ReaderPanel = "font" | "mode";
 type TranslationMode = "original" | "english" | "bilingual";
 
 const translationOptions: Array<{ value: TranslationMode; label: string }> = [
-  { value: "original", label: "原文" },
+  { value: "original", label: "Original" },
   { value: "english", label: "English" },
-  { value: "bilingual", label: "双语" },
+  { value: "bilingual", label: "Bilingual" },
 ];
 
 const READER_PREFERENCES_KEY = "sf-novel-flow.reader-preferences";
 const MIN_FONT_SIZE = 14;
 const MAX_FONT_SIZE = 24;
 const lineHeightOptions = [
-  { value: 1.7, label: "紧凑" },
-  { value: 2, label: "标准" },
-  { value: 2.3, label: "宽松" },
+  { value: 1.7, label: "Compact" },
+  { value: 2, label: "Standard" },
+  { value: 2.3, label: "Relaxed" },
 ] as const;
 
 type ReaderPreferences = {
@@ -116,8 +116,8 @@ const chapter = computed(() =>
 );
 const bookName = computed(() =>
   online.value
-    ? reading.onlineBook.value?.novelName || "在线小说"
-    : book.value?.name || "本地阅读",
+    ? reading.onlineBook.value?.novelName || "Online novel"
+    : book.value?.name || "Local reading",
 );
 const imageDirectory = computed(() => book.value?.imageDirectory || "");
 const chapters = computed(() => {
@@ -230,7 +230,7 @@ const initialPreferences = readReaderPreferences();
 const displayMode = ref<DisplayMode>(initialPreferences.displayMode);
 const fontSize = ref(initialPreferences.fontSize);
 const lineHeight = ref(initialPreferences.lineHeight);
-const translationMode = ref<TranslationMode>("original");
+const translationMode = ref<TranslationMode>("english");
 const translatedParts = ref<ReaderChapterPart[]>([]);
 const translatedTitle = ref("");
 const translatedVolume = ref("");
@@ -288,7 +288,7 @@ async function translateReaderPayload(
     segments: [title, volume, ...textRuns],
   });
   if (translated.length !== textRuns.length + 2) {
-    throw new Error("Google 翻译返回的段落数量不匹配");
+    throw new Error("The translator returned an unexpected number of segments.");
   }
   let textIndex = 2;
   const resultParts = parts.map((part) =>
@@ -314,7 +314,7 @@ function composeTranslationParts(
     const englishText = translated?.type === "text" ? translated.value : "";
     return {
       type: "text" as const,
-      value: `【原文】\n${part.value}\n\n【English】\n${englishText}`,
+      value: `[Original]\n${part.value}\n\n[English]\n${englishText}`,
     };
   });
 }

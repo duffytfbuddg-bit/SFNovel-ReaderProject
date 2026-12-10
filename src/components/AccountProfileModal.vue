@@ -44,7 +44,7 @@ const avatarLabel = computed(() => props.profile?.nickName.slice(0, 1) || "S");
  * @returns The locale-formatted number suitable for the profile template.
  */
 function balance(value: number | null) {
-  return value === null ? "未知" : new Intl.NumberFormat("zh-CN").format(value);
+  return value === null ? "未知" : new Intl.NumberFormat("en-US").format(value);
 }
 </script>
 
