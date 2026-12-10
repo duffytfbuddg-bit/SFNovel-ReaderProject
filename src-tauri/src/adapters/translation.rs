@@ -247,7 +247,13 @@ async fn request_google_translation(
             .json(&payload)
             .send()
             .await
-            .map_err(|error| AppError::upstream(format!("连接 Google 翻译失败：{error}")))?;
+            .map_err(|error| {
+                if error.is_timeout() {
+                    AppError::upstream("连接 Google 翻译超时")
+                } else {
+                    AppError::upstream("无法连接 Google 翻译服务")
+                }
+            })?;
         let status = response.status();
         if status.is_success() {
             let body = response
