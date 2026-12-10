@@ -358,7 +358,7 @@ mod tests {
             .expect("写入示例图片");
         data.chapters[0]
             .content
-            .push_str("\\n![Scene](imgs/scene.png)");
+            .push_str("\n![Scene](imgs/scene.png)");
         let target = dir.join("translated.epub");
 
         write(&target, &data).expect("导出英文 EPUB");
