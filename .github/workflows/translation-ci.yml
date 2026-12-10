@@ -1,0 +1,37 @@
+name: Translation integration checks
+
+on:
+  push:
+    branches:
+      - feature/google-translate-reader-epub
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  frontend:
+    name: Frontend typecheck and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build frontend
+        run: npm run build
+
+  rust-windows:
+    name: Rust tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Run native tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
