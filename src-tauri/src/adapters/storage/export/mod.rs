@@ -226,13 +226,20 @@ async fn translate_epub_data(
         let lines: Vec<String> = original_content.lines().map(str::to_string).collect();
         let mut segments = vec![original_title.clone()];
         let mut line_indexes = Vec::new();
+        let mut in_code_block = false;
         for (index, line) in lines.iter().enumerate() {
             let trimmed = line.trim();
+            if trimmed.starts_with("```") {
+                in_code_block = !in_code_block;
+                continue;
+            }
+            if in_code_block {
+                continue;
+            }
             let structural = trimmed.is_empty()
                 || trimmed.starts_with("## ")
                 || trimmed.starts_with("![")
                 || trimmed.starts_with("{{image:")
-                || trimmed.starts_with("```")
                 || trimmed.starts_with("http://")
                 || trimmed.starts_with("https://");
             if !structural {
@@ -246,7 +253,16 @@ async fn translate_epub_data(
         for (translation_index, line_index) in line_indexes.into_iter().enumerate() {
             english_lines[line_index] = translated.get(translation_index + 1).cloned().unwrap_or_default();
         }
-        let english_content = english_lines.join("\n");
+        let english_content = if bilingual {
+            english_lines
+                .iter()
+                .filter(|line| !line.trim_start().starts_with("!["))
+                .cloned()
+                .collect::<Vec<_>>()
+                .join("\n")
+        } else {
+            english_lines.join("\n")
+        };
         if bilingual {
             chapter.title = format!("{original_title} / {translated_title}");
             chapter.content = format!(
