@@ -1,5 +1,6 @@
 //! Google Cloud Translation adapter with OS-backed credentials and a persistent chapter cache.
 
+use crate::adapters::storage::replace_file;
 use crate::domain::error::{AppError, AppResult};
 use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
@@ -178,21 +179,7 @@ fn cache_path(app: &AppHandle, digest: &str) -> AppResult<PathBuf> {
 fn persist_cache(path: &PathBuf, entry: &TranslationCacheEntry) -> AppResult<()> {
     let bytes = serde_json::to_vec(entry)
         .map_err(|error| AppError::storage(format!("无法序列化翻译缓存：{error}")))?;
-    let temporary = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
-    fs::write(&temporary, bytes)
-        .map_err(|error| AppError::storage(format!("无法写入翻译缓存：{error}")))?;
-    match fs::rename(&temporary, path) {
-        Ok(()) => Ok(()),
-        Err(error) if path.exists() => {
-            let _ = fs::remove_file(&temporary);
-            let _ = error;
-            Ok(())
-        }
-        Err(error) => {
-            let _ = fs::remove_file(&temporary);
-            Err(AppError::storage(format!("无法完成翻译缓存写入：{error}")))
-        }
-    }
+    replace_file(path, &bytes, "Google 翻译缓存")
 }
 
 fn contains_han(value: &str) -> bool {
@@ -210,12 +197,36 @@ fn contains_han(value: &str) -> bool {
 fn split_text(value: &str, max_chars: usize) -> Vec<String> {
     let chars: Vec<char> = value.chars().collect();
     if chars.is_empty() {
-        return vec![String::new()];
+        return Vec::new();
     }
-    chars
-        .chunks(max_chars)
-        .map(|chunk| chunk.iter().collect())
-        .collect()
+    let mut chunks = Vec::new();
+    let mut start = 0;
+    while start < chars.len() {
+        let mut end = (start + max_chars).min(chars.len());
+        if end < chars.len() {
+            let preferred_floor = start + (max_chars * 3 / 4);
+            if let Some(boundary) = (preferred_floor..end)
+                .rev()
+                .find(|index| is_sentence_boundary(chars[*index - 1]))
+            {
+                end = boundary;
+            }
+        }
+        if end <= start {
+            end = (start + max_chars).min(chars.len());
+        }
+        chunks.push(chars[start..end].iter().collect());
+        start = end;
+    }
+    chunks
+}
+
+fn is_sentence_boundary(character: char) -> bool {
+    character.is_whitespace()
+        || matches!(
+            character,
+            '。' | '！' | '？' | '；' | '，' | '、' | '.' | '!' | '?' | ';' | ','
+        )
 }
 
 async fn request_google_translation(
@@ -287,7 +298,8 @@ mod tests {
     #[test]
     fn chunks_on_unicode_scalar_boundaries() {
         let chunks = split_text("甲乙丙丁戊己", 3);
-        assert_eq!(chunks, vec!["甲乙丙", "丁戊己"]);
+        assert_eq!(chunks.concat(), "甲乙丙丁戊己");
+        assert!(chunks.iter().all(|chunk| chunk.chars().count() <= 3));
     }
 
     #[test]
