@@ -92,6 +92,8 @@ struct ExportData {
     chapters: Vec<StoredChapter>,
     audio_directory: PathBuf,
     comic_chapters: Vec<LibraryComicChapter>,
+    /// Local image directory used by EPUB packaging.
+    image_directory: PathBuf,
     /// Language tag written to EPUB metadata and XHTML.
     language: String,
 }
@@ -186,6 +188,7 @@ fn load_export_data(
         chapters,
         audio_directory: directory.join("audio"),
         comic_chapters,
+        image_directory: directory.join("imgs"),
         language: match format {
             ExportFormat::EpubEnglish => "en",
             ExportFormat::EpubBilingual => "mul",
@@ -396,6 +399,10 @@ pub(super) mod testing {
 
     /// 以给定有声目录构造示例导出内容；漫画章节默认为空。
     pub(super) fn sample_data(audio_directory: PathBuf) -> ExportData {
+        let image_directory = audio_directory
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("imgs");
         ExportData {
             name: "示例作品".to_string(),
             title: "示例作品".to_string(),
@@ -404,6 +411,7 @@ pub(super) mod testing {
             chapters: sample_chapters(),
             audio_directory,
             comic_chapters: Vec::new(),
+            image_directory,
             language: "zh-Hans".to_string(),
         }
     }
