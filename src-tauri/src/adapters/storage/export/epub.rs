@@ -46,7 +46,7 @@ pub(super) fn write(target: &Path, data: &ExportData) -> AppResult<()> {
         CONTAINER.as_bytes(),
         "EPUB",
     )?;
-    let toc = write_chapters(&mut archive, compressed, &data.chapters)?;
+    let toc = write_chapters(&mut archive, compressed, &data.chapters, &data.language)?;
     write_entry(
         &mut archive,
         "OEBPS/nav.xhtml",
@@ -74,6 +74,7 @@ fn write_chapters(
     archive: &mut ZipWriter<File>,
     options: SimpleFileOptions,
     chapters: &[StoredChapter],
+    language: &str,
 ) -> AppResult<Toc> {
     let mut toc = Toc {
         manifest: String::from(
@@ -96,7 +97,7 @@ fn write_chapters(
             archive,
             &format!("OEBPS/{file_name}"),
             options,
-            chapter_page(chapter).as_bytes(),
+            chapter_page(chapter, language).as_bytes(),
             "EPUB",
         )?;
     }
@@ -107,7 +108,7 @@ fn write_chapters(
 ///
 /// # 参数
 /// - `chapter`：待渲染的章节。
-fn chapter_page(chapter: &StoredChapter) -> String {
+fn chapter_page(chapter: &StoredChapter, language: &str) -> String {
     let body = chapter
         .content
         .lines()
@@ -116,8 +117,9 @@ fn chapter_page(chapter: &StoredChapter) -> String {
         .collect::<Vec<_>>()
         .join("<br/>");
     format!(
-        "<?xml version=\"1.0\" encoding=\"utf-8\"?><!DOCTYPE html><html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"zh-Hans\"><head><meta charset=\"utf-8\"/><title>{title}</title></head><body><h1>{title}</h1><p>{body}</p></body></html>",
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?><!DOCTYPE html><html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"{language}\"><head><meta charset=\"utf-8\"/><title>{title}</title></head><body><h1>{title}</h1><p>{body}</p></body></html>",
         title = xml(&chapter.title),
+        language = xml(language),
     )
 }
 
@@ -138,10 +140,11 @@ fn nav_document(nav: &str) -> String {
 /// - `toc`：已累积的清单与阅读顺序。
 fn package(data: &ExportData, toc: &Toc) -> String {
     format!(
-        "<?xml version=\"1.0\" encoding=\"utf-8\"?><package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"book-id\" xml:lang=\"zh-Hans\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"book-id\">urn:uuid:local</dc:identifier><dc:title>{}</dc:title><dc:creator>{}</dc:creator><dc:language>zh-Hans</dc:language><dc:description>{}</dc:description></metadata><manifest>{}</manifest><spine>{}</spine></package>",
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?><package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"book-id\" xml:lang=\"{language}\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"book-id\">urn:uuid:local</dc:identifier><dc:title>{}</dc:title><dc:creator>{}</dc:creator><dc:language>{}</dc:language><dc:description>{}</dc:description></metadata><manifest>{}</manifest><spine>{}</spine></package>",
         xml(&data.title),
         xml(&data.author),
         xml(&data.description),
+        xml(&data.language),
         toc.manifest,
         toc.spine,
     )
