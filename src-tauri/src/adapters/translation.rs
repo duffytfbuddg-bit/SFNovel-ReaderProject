@@ -148,7 +148,15 @@ pub(crate) async fn translate_segments(
                 return Err(AppError::upstream("Google 翻译返回的段落数量不匹配"));
             }
             for (chunk, result) in batch.iter().zip(results) {
-                translated[chunk.segment_index].push_str(&unescape_google_text(&result));
+                let incoming = unescape_google_text(&result);
+                let target = &mut translated[chunk.segment_index];
+                let needs_separator = !target.is_empty()
+                    && !target.chars().last().is_some_and(char::is_whitespace)
+                    && !incoming.chars().next().is_some_and(char::is_whitespace);
+                if needs_separator {
+                    target.push(' ');
+                }
+                target.push_str(&incoming);
             }
             cursor = end;
         }
