@@ -130,6 +130,7 @@ pub fn run() {
             adapters::auto_signin::spawn(handle.clone());
             Ok(())
         })
+        .plugin(tauri_plugin_keyring_store::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_opener::Builder::default()
@@ -193,6 +194,9 @@ pub fn run() {
             commands::reading::load_online_text_chapter,
             commands::reading::load_online_comic_chapter,
             commands::reading::load_online_audio_track,
+            commands::translation::set_google_translation_api_key,
+            commands::translation::has_google_translation_api_key,
+            commands::translation::translate_reader_segments,
             commands::library::get_local_book,
             commands::library::get_local_chapter,
             commands::library::get_local_comic_chapter,
