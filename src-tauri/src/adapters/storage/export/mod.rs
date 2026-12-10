@@ -480,6 +480,8 @@ mod tests {
     fn parse_accepts_known_formats_and_rejects_unknown() {
         for (value, expected) in [
             ("epub", "epub"),
+            ("epub-english", "epub"),
+            ("epub-bilingual", "epub"),
             ("markdown", "zip"),
             ("txt", "txt"),
             ("audio", "zip"),
@@ -495,6 +497,8 @@ mod tests {
     fn file_name_marks_audio_and_comic_archives() {
         let name = "示例作品";
         assert_eq!(ExportFormat::Epub.file_name(name), "示例作品.epub");
+        assert_eq!(ExportFormat::EpubEnglish.file_name(name), "示例作品-English.epub");
+        assert_eq!(ExportFormat::EpubBilingual.file_name(name), "示例作品-Bilingual.epub");
         assert_eq!(ExportFormat::Markdown.file_name(name), "示例作品.zip");
         assert_eq!(ExportFormat::Txt.file_name(name), "示例作品.txt");
         assert_eq!(ExportFormat::Audio.file_name(name), "示例作品-有声.zip");
