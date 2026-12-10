@@ -86,6 +86,8 @@ const updater = useUpdater();
     :update-version="updater.info.value?.version"
     :background="settings.backgroundPermissions.value"
     :background-pending="settings.backgroundPending.value"
+    :google-translation-configured="settings.googleTranslationConfigured.value"
+    :translation-saving="settings.translationSaving.value"
     @close="settings.settingsOpen.value = false"
     @save="settings.saveSettings"
     @update-dictionary="settings.updateContentDictionary"
@@ -95,6 +97,8 @@ const updater = useUpdater();
     @open-app-settings="settings.openAppSettings"
     @request-battery-optimization="settings.requestBatteryOptimization"
     @request-notification-permission="settings.requestNotificationPermission"
+    @save-translation-key="settings.saveGoogleTranslationKey"
+    @clear-translation-key="settings.clearGoogleTranslationKey"
   />
   <UpdateModal
     :open="updater.modalOpen.value"
