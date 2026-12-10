@@ -211,7 +211,7 @@ async fn translate_epub_data(
     .await?;
     if bilingual {
         data.title = format!("{} / {}", data.title, metadata[0]);
-        data.description = format!("原文：{}\\n\\nEnglish: {}", data.description, metadata[1]);
+        data.description = format!("原文：{}\n\nEnglish: {}", data.description, metadata[1]);
     } else {
         data.title = metadata[0].clone();
         data.description = metadata[1].clone();
@@ -243,11 +243,11 @@ async fn translate_epub_data(
         for (translation_index, line_index) in line_indexes.into_iter().enumerate() {
             english_lines[line_index] = translated.get(translation_index + 1).cloned().unwrap_or_default();
         }
-        let english_content = english_lines.join("\\n");
+        let english_content = english_lines.join("\n");
         if bilingual {
             chapter.title = format!("{original_title} / {translated_title}");
             chapter.content = format!(
-                "【原文】\\n{original_content}\\n\\n【English】\\n{english_content}"
+                "【原文】\n{original_content}\n\n【English】\n{english_content}"
             );
         } else {
             chapter.title = translated_title;
@@ -404,6 +404,7 @@ pub(super) mod testing {
             chapters: sample_chapters(),
             audio_directory,
             comic_chapters: Vec::new(),
+            language: "zh-Hans".to_string(),
         }
     }
 
