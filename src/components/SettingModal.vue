@@ -30,6 +30,8 @@ const props = defineProps<{
   updateVersion?: string;
   background?: BackgroundPermissions;
   backgroundPending: BackgroundPending;
+  googleTranslationConfigured: boolean;
+  translationSaving: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -41,6 +43,8 @@ const emit = defineEmits<{
   openAppSettings: [];
   requestBatteryOptimization: [];
   requestNotificationPermission: [];
+  saveTranslationKey: [apiKey: string];
+  clearTranslationKey: [];
 }>();
 
 // 保存进行中不关闭，避免设置已提交却仍留在页面上。
@@ -86,6 +90,7 @@ function cloneSettings(settings: AppSettings): AppSettings {
 // 使用本地草稿编辑，只有提交表单时才将设置发送给后端。
 const draft = reactive<AppSettings>(cloneSettings(props.settings));
 const dictionaryChapterDraft = ref(props.dictionaryChapterId);
+const googleTranslationKeyDraft = ref("");
 const isAndroid = /Android/i.test(navigator.userAgent);
 const isWindows = /Windows/i.test(navigator.userAgent);
 const closeActions = [
@@ -101,6 +106,12 @@ watch(
   () => props.settings,
   (settings) => Object.assign(draft, cloneSettings(settings)),
   { deep: true, immediate: true },
+);
+watch(
+  () => props.open,
+  (opened) => {
+    if (opened) googleTranslationKeyDraft.value = "";
+  },
 );
 watch(
   () => props.dictionaryChapterId,
@@ -346,6 +357,58 @@ function updateActionLabel() {
                 />
                 <RefreshCw v-else :size="16" />
                 {{ dictionaryUpdating ? "正在比对" : "更新字典" }}
+              </button>
+            </div>
+          </section>
+          <section class="settings-group">
+            <header class="settings-group-header">
+              <span class="settings-group-icon"><BookOpenText :size="16" /></span>
+              <strong>Google 翻译</strong>
+              <small>{{ googleTranslationConfigured ? "已配置" : "未配置" }}</small>
+            </header>
+            <div class="setting-row">
+              <div class="setting-info">
+                <strong>Cloud Translation API 密钥</strong>
+                <small>
+                  密钥仅保存在系统凭据存储中，不会写入普通设置文件。
+                  需要在 Google Cloud 启用 Cloud Translation API 和计费。
+                </small>
+              </div>
+            </div>
+            <div class="setting-row">
+              <label class="setting-control translation-key-control">
+                <input
+                  v-model="googleTranslationKeyDraft"
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="粘贴 Google API 密钥"
+                  aria-label="Google Cloud Translation API 密钥"
+                />
+              </label>
+              <button
+                class="secondary-button"
+                type="button"
+                :disabled="translationSaving || !googleTranslationKeyDraft.trim()"
+                @click="emit('saveTranslationKey', googleTranslationKeyDraft)"
+              >
+                <LoaderCircle v-if="translationSaving" class="spin" :size="16" />
+                <Save v-else :size="16" />
+                {{ translationSaving ? "保存中" : "保存密钥" }}
+              </button>
+            </div>
+            <div v-if="googleTranslationConfigured" class="setting-row">
+              <div class="setting-info">
+                <strong>移除密钥</strong>
+                <small>移除后，阅读器翻译和英文 EPUB 导出将不可用。</small>
+              </div>
+              <button
+                class="permission-button"
+                type="button"
+                :disabled="translationSaving"
+                @click="emit('clearTranslationKey')"
+              >
+                移除
               </button>
             </div>
           </section>
