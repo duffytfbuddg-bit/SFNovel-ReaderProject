@@ -14,6 +14,7 @@ type TranslationTarget = {
 
 const cache = new Map<string, string>();
 const queuedKeys = new WeakMap<object, Set<string>>();
+const appliedValues = new WeakMap<object, Map<string, string>>();
 const queue: TranslationTarget[] = [];
 let observer: MutationObserver | undefined;
 let flushTimer: ReturnType<typeof window.setTimeout> | undefined;
@@ -25,6 +26,19 @@ function skipped(element: Element | null): boolean {
       "script, style, noscript, textarea, input, code, pre, [contenteditable='true'], [data-translation-skip], .chapter-text",
     ),
   );
+}
+
+function wasApplied(target: object, key: string, value: string): boolean {
+  return appliedValues.get(target)?.get(key) === value;
+}
+
+function markApplied(target: object, key: string, value: string) {
+  let values = appliedValues.get(target);
+  if (!values) {
+    values = new Map<string, string>();
+    appliedValues.set(target, values);
+  }
+  values.set(key, value);
 }
 
 function currentValue(item: TranslationTarget): string | null {
@@ -58,7 +72,7 @@ function enqueue(target: Text | Element, key: "#text" | AttributeName) {
     key === "#text"
       ? (target as Text).nodeValue || ""
       : (target as Element).getAttribute(key) || "";
-  if (!raw || !HAN.test(raw)) return;
+  if (!raw || wasApplied(target, key, raw) || !HAN.test(raw)) return;
 
   const leading = raw.match(/^\s*/)?.[0] || "";
   const trailing = raw.match(/\s*$/)?.[0] || "";
@@ -69,7 +83,9 @@ function enqueue(target: Text | Element, key: "#text" | AttributeName) {
   if (cached) {
     const item: TranslationTarget = { target, key, raw, source, leading, trailing };
     if (target.isConnected && currentValue(item) === raw) {
-      setValue(item, leading + cached + trailing);
+      const value = leading + cached + trailing;
+      markApplied(target, key, value);
+      setValue(item, value);
     }
     return;
   }
@@ -137,9 +153,15 @@ async function flushQueue() {
     for (const item of batch) {
       const value = results.get(item.source);
       if (value && item.target.isConnected && currentValue(item) === item.raw) {
-        setValue(item, item.leading + value + item.trailing);
+        const translatedValue = item.leading + value + item.trailing;
+        markApplied(item.target, item.key, translatedValue);
+        setValue(item, translatedValue);
       }
       release(item);
+      const latest = currentValue(item);
+      if (latest && latest !== item.raw && HAN.test(latest) && item.target.isConnected) {
+        enqueue(item.target, item.key);
+      }
     }
   } catch (error) {
     console.warn("[SF Novel Flow] English UI translation failed", error);
