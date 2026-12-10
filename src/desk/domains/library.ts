@@ -226,8 +226,11 @@ export function createLibraryDesk({ notify }: LibraryDeskOptions) {
     if (!book) return;
     exportingFormat.value = format;
     try {
-      const extension =
-        format.startsWith("epub") ? "epub" : format === "txt" ? "txt" : "zip";
+      const extension = format.startsWith("epub")
+        ? "epub"
+        : format === "txt"
+          ? "txt"
+          : "zip";
       const suffix =
         format === "epub-english"
           ? "-English"
@@ -236,10 +239,10 @@ export function createLibraryDesk({ notify }: LibraryDeskOptions) {
             : format === "markdown"
               ? "-Markdown"
               : format === "audio"
-            ? "-有声"
-            : format === "comic"
-                ? "-漫画"
-                : "";
+                ? "-有声"
+                : format === "comic"
+                  ? "-漫画"
+                  : "";
       const selectedPath = await save({
         title: "选择导出位置",
         defaultPath: `${book.name}${suffix}.${extension}`,
