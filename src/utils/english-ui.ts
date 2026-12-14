@@ -11,9 +11,52 @@ type TranslationTarget = {
   leading: string;
   trailing: string;
   attempts: number;
+  masked: string;
 };
 
 const cache = new Map<string, string>();
+const PERSISTED_CACHE_KEY = "sf-translation-cache-v1";
+const PERSISTED_CACHE_LIMIT = 2000;
+
+// UI strings are short and recur on every launch; persisting them makes
+// later sessions apply translations instantly instead of re-requesting.
+function loadPersistedCache() {
+  try {
+    const raw = window.localStorage.getItem(PERSISTED_CACHE_KEY);
+    if (!raw) return;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return;
+    for (const [source, value] of Object.entries(parsed)) {
+      if (typeof value === "string" && value && value !== source) {
+        cache.set(source, value);
+      }
+    }
+  } catch {
+    // Storage unavailable (quota/private mode): fall back to memory only.
+  }
+}
+
+function persistCache() {
+  try {
+    while (cache.size > PERSISTED_CACHE_LIMIT) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) break;
+      cache.delete(oldest);
+    }
+    window.localStorage.setItem(
+      PERSISTED_CACHE_KEY,
+      JSON.stringify(Object.fromEntries(cache)),
+    );
+  } catch {
+    // Ignore storage failures; the in-memory cache still applies.
+  }
+}
+
+/** Replace each Han character with a full-width space so pending text
+ * keeps its layout width without showing Chinese. */
+function maskHan(source: string): string {
+  return [...source].map((ch) => (HAN.test(ch) ? "\u3000" : ch)).join("");
+}
 const queuedKeys = new WeakMap<object, Set<string>>();
 const appliedValues = new WeakMap<object, Map<string, string>>();
 const queue: TranslationTarget[] = [];
@@ -68,6 +111,32 @@ function setValue(item: TranslationTarget, value: string) {
   }
 }
 
+/** True while the node still shows the raw or pending-masked value. */
+function pendingCurrent(item: TranslationTarget): boolean {
+  const value = currentValue(item);
+  return value === item.raw || value === item.masked;
+}
+
+function retryOrReveal(item: TranslationTarget) {
+  if (item.attempts < 2 && item.target.isConnected && pendingCurrent(item)) {
+    const delay = 1200 * (item.attempts + 1);
+    item.attempts += 1;
+    window.setTimeout(() => {
+      if (item.target.isConnected && pendingCurrent(item)) {
+        queueTarget(item);
+      }
+    }, delay);
+    return;
+  }
+  // Retries exhausted: reveal the original rather than leaving the UI
+  // blank forever (e.g. provider unset or unreachable). Marking it applied
+  // prevents the reveal mutation from re-queueing it in a loop.
+  if (item.target.isConnected && currentValue(item) === item.masked) {
+    markApplied(item.target, item.key, item.raw);
+    setValue(item, item.raw);
+  }
+}
+
 function release(item: TranslationTarget) {
   const keys = queuedKeys.get(item.target);
   keys?.delete(item.key);
@@ -94,7 +163,7 @@ function enqueue(target: Text | Element, key: "#text" | AttributeName) {
 
   const cached = cache.get(source);
   if (cached) {
-    const item: TranslationTarget = { target, key, raw, source, leading, trailing, attempts: 0 };
+    const item: TranslationTarget = { target, key, raw, source, leading, trailing, attempts: 0, masked: raw };
     if (target.isConnected && currentValue(item) === raw) {
       const value = leading + cached + trailing;
       markApplied(target, key, value);
@@ -103,7 +172,22 @@ function enqueue(target: Text | Element, key: "#text" | AttributeName) {
     return;
   }
 
-  queueTarget({ target, key, raw, source, leading, trailing, attempts: 0 });
+  const item: TranslationTarget = {
+    target,
+    key,
+    raw,
+    source,
+    leading,
+    trailing,
+    attempts: 0,
+    masked: leading + maskHan(source) + trailing,
+  };
+  // Never show Chinese while translation is pending: mask Han characters
+  // (layout-preserving full-width spaces) until the result arrives.
+  if (target.isConnected && currentValue(item) === raw) {
+    setValue(item, item.masked);
+  }
+  queueTarget(item);
 }
 
 function queueTarget(item: TranslationTarget) {
@@ -165,26 +249,43 @@ async function flushQueue() {
     }
 
     const results = new Map<string, string>();
+    let cacheChanged = false;
     sources.forEach((source, index) => {
       const value = translated[index]?.trim();
       if (value) {
         // A provider echoing the source back is not a translation; do not
         // cache it, so the next encounter retries instead of reusing Han.
-        if (value !== source) cache.set(source, value);
+        if (value !== source) {
+          cache.set(source, value);
+          cacheChanged = true;
+        }
         results.set(source, value);
       }
     });
+    if (cacheChanged) persistCache();
 
     for (const item of batch) {
       const value = results.get(item.source);
-      if (value && item.target.isConnected && currentValue(item) === item.raw) {
+      if (value && item.target.isConnected && pendingCurrent(item)) {
         const translatedValue = item.leading + value + item.trailing;
         markApplied(item.target, item.key, translatedValue);
         setValue(item, translatedValue);
       }
       release(item);
+      if (!value) {
+        // Provider returned nothing for this source: retry masked instead
+        // of leaving it blank or flashing the Chinese original.
+        retryOrReveal(item);
+        continue;
+      }
       const latest = currentValue(item);
-      if (latest && latest !== item.raw && HAN.test(latest) && item.target.isConnected) {
+      if (
+        latest &&
+        latest !== item.raw &&
+        latest !== item.masked &&
+        HAN.test(latest) &&
+        item.target.isConnected
+      ) {
         enqueue(item.target, item.key);
       }
     }
@@ -192,21 +293,7 @@ async function flushQueue() {
     console.warn("[SF Novel Flow] English UI translation failed", error);
     for (const item of batch) {
       release(item);
-      // A transient provider failure must not leave the node in Chinese
-      // forever: retry twice with backoff while it is still shown unchanged.
-      if (
-        item.attempts < 2 &&
-        item.target.isConnected &&
-        currentValue(item) === item.raw
-      ) {
-        const delay = 1200 * (item.attempts + 1);
-        item.attempts += 1;
-        window.setTimeout(() => {
-          if (item.target.isConnected && currentValue(item) === item.raw) {
-            queueTarget(item);
-          }
-        }, delay);
-      }
+      retryOrReveal(item);
     }
   } finally {
     flushing = false;
@@ -224,6 +311,8 @@ export function startEnglishUiTranslation() {
   if (!isTauri() || observer || typeof document === "undefined" || !document.body) {
     return;
   }
+
+  loadPersistedCache();
 
   observer = new MutationObserver((records) => {
     for (const record of records) {

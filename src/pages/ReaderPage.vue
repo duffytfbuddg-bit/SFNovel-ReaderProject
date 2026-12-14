@@ -338,25 +338,46 @@ function composeTranslationParts(
   });
 }
 
+const HAN_TEXT = /[\u3400-\u9fff\uF900-\uFAFF\u{20000}-\u{2FA1F}]/gu;
+// Pending English sections show blank (full-width spaces) instead of
+// flashing the Chinese original in English mode.
+const maskHanText = (value: string) => value.replace(HAN_TEXT, "\u3000");
+
 const displayChapterTitle = computed(() => {
   const original = chapter.value?.title || "";
-  if (translationMode.value === "original" || !translatedTitle.value) return original;
+  if (translationMode.value === "original") return original;
+  if (!translatedTitle.value) {
+    return translationMode.value === "english" && translationLoading.value
+      ? maskHanText(original)
+      : original;
+  }
   return translationMode.value === "bilingual"
     ? `${original} / ${translatedTitle.value}`
     : translatedTitle.value;
 });
 const displayChapterVolume = computed(() => {
   const original = chapter.value?.volume || "";
-  if (translationMode.value === "original" || !translatedVolume.value) return original;
+  if (translationMode.value === "original") return original;
+  if (!translatedVolume.value) {
+    return translationMode.value === "english" && translationLoading.value
+      ? maskHanText(original)
+      : original;
+  }
   return translationMode.value === "bilingual"
     ? `${original} / ${translatedVolume.value}`
     : translatedVolume.value;
 });
-const displayChapterParts = computed(() =>
-  translationMode.value === "original" || !translatedParts.value.length
-    ? chapterParts.value
-    : composeTranslationParts(chapterParts.value, translatedParts.value, translationMode.value),
-);
+const displayChapterParts = computed(() => {
+  if (translationMode.value === "original" || !translatedParts.value.length) {
+    if (translationMode.value === "english" && translationLoading.value) {
+      return chapterParts.value.map((part) =>
+        part.type === "text" ? { ...part, value: maskHanText(part.value) } : part,
+      );
+    }
+    return chapterParts.value;
+  }
+  return composeTranslationParts(chapterParts.value, translatedParts.value, translationMode.value);
+});
 
 /**
  * 读取安全区尺寸。canvas 无法直接使用 CSS 的 env()，
