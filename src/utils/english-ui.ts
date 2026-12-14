@@ -131,6 +131,12 @@ function scanNode(node: Node) {
   if (root instanceof Element) {
     for (const attribute of TRANSLATABLE_ATTRIBUTES) enqueue(root, attribute);
   }
+  // Descendant attributes (e.g. input placeholders) are set before the nodes
+  // are inserted, so no attribute mutation fires for them and the text
+  // walker below cannot see them. Enqueue them explicitly.
+  root.querySelectorAll("*").forEach((element) => {
+    for (const attribute of TRANSLATABLE_ATTRIBUTES) enqueue(element, attribute);
+  });
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let current: Node | null;
   while ((current = walker.nextNode())) enqueue(current as Text, "#text");
