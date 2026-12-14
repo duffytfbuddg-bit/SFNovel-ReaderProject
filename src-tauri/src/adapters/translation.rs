@@ -7,6 +7,8 @@ use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
+use tokio::sync::Semaphore;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_keyring_store::KeyringExt;
 
@@ -17,6 +19,7 @@ const MAX_QUERY_CHARS: usize = 4_000;
 const MAX_BATCH_CHARS: usize = 4_500;
 const MAX_BATCH_ITEMS: usize = 20;
 const MAX_CHAPTER_CHARS: usize = 150_000;
+const MAX_CONCURRENT_REQUESTS: usize = 10;
 
 #[derive(Debug, Serialize, Deserialize)]
 struct TranslationCacheEntry {
@@ -150,6 +153,8 @@ pub(crate) async fn translate_segments(
             let api_key = cloud_api_key.as_deref().ok_or_else(|| {
                 AppError::invalid_input("缺少 Google Cloud Translation API 密钥")
             })?;
+            let semaphore = Arc::new(Semaphore::new(MAX_CONCURRENT_REQUESTS));
+            let mut handles = Vec::new();
             let mut cursor = 0;
             while cursor < chunks.len() {
                 let mut end = cursor;
@@ -162,10 +167,25 @@ pub(crate) async fn translate_segments(
                     batch_chars += next_chars;
                     end += 1;
                 }
-                let batch = &chunks[cursor..end];
-                let queries: Vec<String> = batch.iter().map(|chunk| chunk.text.clone()).collect();
-                match request_google_translation(&client, api_key, &queries).await {
-                    Ok(results) if results.len() == batch.len() => {
+                let queries: Vec<String> =
+                    chunks[cursor..end].iter().map(|chunk| chunk.text.clone()).collect();
+                let client = client.clone();
+                let api_key = api_key.to_string();
+                let semaphore = semaphore.clone();
+                handles.push((
+                    cursor,
+                    end,
+                    tauri::async_runtime::spawn(async move {
+                        let _permit = semaphore.acquire().await;
+                        request_google_translation(&client, &api_key, &queries).await
+                    }),
+                ));
+                cursor = end;
+            }
+            for (start, end, handle) in handles {
+                let batch = &chunks[start..end];
+                match handle.await {
+                    Ok(Ok(results)) if results.len() == batch.len() => {
                         for (chunk, result) in batch.iter().zip(results) {
                             let text = unescape_google_text(&result);
                             if still_untranslated(&chunk.text, &text) {
@@ -184,49 +204,57 @@ pub(crate) async fn translate_segments(
                         }
                     }
                 }
-                cursor = end;
             }
         } else {
-            // Consumer-facing endpoints are not bulk APIs. Keep requests serial
-            // and introduce a small pause to reduce the chance of throttling.
+            // At most MAX_CONCURRENT_REQUESTS requests in flight. Free
+            // endpoints may throttle under concurrency; the per-chunk
+            // retry below covers transient failures.
             let delay_ms = match provider {
                 TranslationProvider::GoogleFree => 120,
                 TranslationProvider::DeeplFree => 800,
                 TranslationProvider::TencentTransmart => 250,
                 TranslationProvider::GoogleCloud => 0,
             };
-            for (index, chunk) in chunks.iter().enumerate() {
-                // One retry covers transient throttling and pass-through
-                // results; a chunk that still fails keeps its source text
-                // instead of discarding the whole payload.
-                let mut attempt =
-                    request_provider_translation(provider, &client, &chunk.text).await;
-                if attempt
-                    .as_deref()
-                    .is_ok_and(|text| still_untranslated(&chunk.text, text))
-                {
-                    attempt = Err(AppError::upstream("翻译服务返回了原文"));
-                }
-                if attempt.is_err() {
-                    tokio::time::sleep(std::time::Duration::from_millis(delay_ms.max(250))).await;
-                    attempt =
-                        request_provider_translation(provider, &client, &chunk.text).await;
+            let semaphore = Arc::new(Semaphore::new(MAX_CONCURRENT_REQUESTS));
+            let mut handles = Vec::with_capacity(chunks.len());
+            for chunk in &chunks {
+                let client = client.clone();
+                let semaphore = semaphore.clone();
+                let text = chunk.text.clone();
+                handles.push(tauri::async_runtime::spawn(async move {
+                    let _permit = semaphore.acquire().await;
+                    // One retry covers transient throttling and pass-through
+                    // results; a chunk that still fails keeps its source text
+                    // instead of discarding the whole payload.
+                    let mut attempt =
+                        request_provider_translation(provider, &client, &text).await;
                     if attempt
                         .as_deref()
-                        .is_ok_and(|text| still_untranslated(&chunk.text, text))
+                        .is_ok_and(|translated| still_untranslated(&text, translated))
                     {
                         attempt = Err(AppError::upstream("翻译服务返回了原文"));
                     }
-                }
-                match attempt {
-                    Ok(result) => append_translated_chunk(&mut translated, chunk, &result),
-                    Err(_) => {
+                    if attempt.is_err() {
+                        tokio::time::sleep(std::time::Duration::from_millis(delay_ms.max(250)))
+                            .await;
+                        attempt = request_provider_translation(provider, &client, &text).await;
+                        if attempt
+                            .as_deref()
+                            .is_ok_and(|translated| still_untranslated(&text, translated))
+                        {
+                            attempt = Err(AppError::upstream("翻译服务返回了原文"));
+                        }
+                    }
+                    attempt
+                }));
+            }
+            for (chunk, handle) in chunks.iter().zip(handles) {
+                match handle.await {
+                    Ok(Ok(result)) => append_translated_chunk(&mut translated, chunk, &result),
+                    _ => {
                         incomplete = true;
                         append_translated_chunk(&mut translated, chunk, &chunk.text);
                     }
-                }
-                if index + 1 < chunks.len() {
-                    tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
                 }
             }
         }
