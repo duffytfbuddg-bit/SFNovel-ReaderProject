@@ -146,7 +146,7 @@ watch(
         <nav class="topbar-path" aria-label="Current position">
           <span v-if="novel" class="topbar-book">{{ novel.novelName }}</span>
         </nav>
-        <RefreshPageButton class="topbar-refresh" />
+        <RefreshPageButton class="topbar-refresh" :on-refresh="reload" />
       </div>
     </header>
 

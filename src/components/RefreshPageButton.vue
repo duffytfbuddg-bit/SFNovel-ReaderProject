@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { RefreshCw } from "@lucide/vue";
 
-defineProps<{ labeled?: boolean }>();
+const props = defineProps<{ labeled?: boolean; onRefresh?: () => void }>();
 
-function reloadPage() {
-  window.location.reload();
+function refresh() {
+  if (props.onRefresh) {
+    props.onRefresh();
+  } else {
+    window.location.reload();
+  }
 }
 </script>
 
@@ -14,7 +18,7 @@ function reloadPage() {
     :class="{ labeled }"
     title="Refresh page"
     aria-label="Refresh page"
-    @click="reloadPage"
+    @click="refresh"
   >
     <RefreshCw :size="20" /><span v-if="labeled">Refresh page</span>
   </button>

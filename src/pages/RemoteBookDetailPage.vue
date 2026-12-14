@@ -324,6 +324,10 @@ const bookFacts = computed(() => {
 function goBack() {
   workspace.back();
 }
+function refreshRemoteBook() {
+  const book = remote.remoteBook.value;
+  if (book) void remote.openRemoteBookDetail(book);
+}
 function openComments() {
   workspace.openComments(discussionTab.value);
 }
@@ -448,7 +452,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
           <ChevronLeft :size="22" /><span class="desktop-nav-label">Back</span>
         </button>
         <span class="local-label"><LibraryBig :size="14" />Remote book</span>
-        <RefreshPageButton />
+        <RefreshPageButton :on-refresh="refreshRemoteBook" />
       </header>
       <div class="hero-copy">
         <h2>{{ novel.novelName }}</h2>
@@ -967,7 +971,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
       <button class="nav-circle" title="Back to previous page" @click="goBack">
         <ChevronLeft :size="22" /><span class="desktop-nav-label">Back</span>
       </button>
-      <RefreshPageButton />
+      <RefreshPageButton :on-refresh="refreshRemoteBook" />
     </header>
     <div class="detail-loading">
       {{
