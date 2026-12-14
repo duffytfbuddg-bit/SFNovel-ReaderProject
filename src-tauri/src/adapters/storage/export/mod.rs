@@ -200,6 +200,32 @@ fn load_export_data(
     Ok(data)
 }
 
+/// translate_segments rejects oversized payloads, so long chapters are sent
+/// in batches under both limits instead of failing the whole export.
+async fn translate_epub_segments(
+    app: &tauri::AppHandle,
+    segments: Vec<String>,
+) -> AppResult<Vec<String>> {
+    let mut translated = Vec::with_capacity(segments.len());
+    let mut batch: Vec<String> = Vec::new();
+    let mut batch_chars = 0usize;
+    for segment in segments {
+        let chars = segment.chars().count();
+        if !batch.is_empty() && (batch.len() >= 400 || batch_chars + chars > 100_000) {
+            translated.extend(
+                translation::translate_segments(app, std::mem::take(&mut batch)).await?,
+            );
+            batch_chars = 0;
+        }
+        batch_chars += chars;
+        batch.push(segment);
+    }
+    if !batch.is_empty() {
+        translated.extend(translation::translate_segments(app, batch).await?);
+    }
+    Ok(translated)
+}
+
 /// Translate EPUB metadata, chapter titles, and text while leaving structural Markdown
 /// (headings, image references, and code fences) untouched.
 async fn translate_epub_data(
@@ -207,7 +233,7 @@ async fn translate_epub_data(
     data: &mut ExportData,
     bilingual: bool,
 ) -> AppResult<()> {
-    let metadata = translation::translate_segments(
+    let metadata = translate_epub_segments(
         app,
         vec![data.title.clone(), data.description.clone()],
     )
@@ -247,7 +273,7 @@ async fn translate_epub_data(
                 segments.push(line.clone());
             }
         }
-        let translated = translation::translate_segments(app, segments).await?;
+        let translated = translate_epub_segments(app, segments).await?;
         let translated_title = translated.first().cloned().unwrap_or(original_title.clone());
         let mut english_lines = lines;
         for (translation_index, line_index) in line_indexes.into_iter().enumerate() {

@@ -1,6 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
-const HAN = /[\u3400-\u9fff]/;
+const HAN = /[\u3400-\u9fff\uF900-\uFAFF\u{20000}-\u{2FA1F}]/u;
 const TRANSLATABLE_ATTRIBUTES = ["title", "aria-label", "placeholder", "alt"] as const;
 type AttributeName = (typeof TRANSLATABLE_ATTRIBUTES)[number];
 type TranslationTarget = {
@@ -10,6 +10,7 @@ type TranslationTarget = {
   source: string;
   leading: string;
   trailing: string;
+  attempts: number;
 };
 
 const cache = new Map<string, string>();
@@ -24,6 +25,18 @@ function skipped(element: Element | null): boolean {
   return Boolean(
     element?.closest(
       "script, style, noscript, textarea, input, code, pre, [contenteditable='true'], [data-translation-skip], .chapter-text",
+    ),
+  );
+}
+
+/**
+ * Attributes such as placeholder live on input/textarea elements themselves,
+ * so the text-node exclusions for those hosts must not apply to attributes.
+ */
+function attributeSkipped(element: Element | null): boolean {
+  return Boolean(
+    element?.closest(
+      "script, style, noscript, [contenteditable='true'], [data-translation-skip], .chapter-text",
     ),
   );
 }
@@ -64,7 +77,7 @@ function release(item: TranslationTarget) {
 function enqueue(target: Text | Element, key: "#text" | AttributeName) {
   if (key === "#text") {
     if (skipped((target as Text).parentElement)) return;
-  } else if (skipped(target as Element)) {
+  } else if (attributeSkipped(target as Element)) {
     return;
   }
 
@@ -81,7 +94,7 @@ function enqueue(target: Text | Element, key: "#text" | AttributeName) {
 
   const cached = cache.get(source);
   if (cached) {
-    const item: TranslationTarget = { target, key, raw, source, leading, trailing };
+    const item: TranslationTarget = { target, key, raw, source, leading, trailing, attempts: 0 };
     if (target.isConnected && currentValue(item) === raw) {
       const value = leading + cached + trailing;
       markApplied(target, key, value);
@@ -90,14 +103,18 @@ function enqueue(target: Text | Element, key: "#text" | AttributeName) {
     return;
   }
 
-  let keys = queuedKeys.get(target);
+  queueTarget({ target, key, raw, source, leading, trailing, attempts: 0 });
+}
+
+function queueTarget(item: TranslationTarget) {
+  let keys = queuedKeys.get(item.target);
   if (!keys) {
     keys = new Set<string>();
-    queuedKeys.set(target, keys);
+    queuedKeys.set(item.target, keys);
   }
-  if (keys.has(key)) return;
-  keys.add(key);
-  queue.push({ target, key, raw, source, leading, trailing });
+  if (keys.has(item.key)) return;
+  keys.add(item.key);
+  queue.push(item);
   scheduleFlush();
 }
 
@@ -145,7 +162,9 @@ async function flushQueue() {
     sources.forEach((source, index) => {
       const value = translated[index]?.trim();
       if (value) {
-        cache.set(source, value);
+        // A provider echoing the source back is not a translation; do not
+        // cache it, so the next encounter retries instead of reusing Han.
+        if (value !== source) cache.set(source, value);
         results.set(source, value);
       }
     });
@@ -165,7 +184,24 @@ async function flushQueue() {
     }
   } catch (error) {
     console.warn("[SF Novel Flow] English UI translation failed", error);
-    for (const item of batch) release(item);
+    for (const item of batch) {
+      release(item);
+      // A transient provider failure must not leave the node in Chinese
+      // forever: retry twice with backoff while it is still shown unchanged.
+      if (
+        item.attempts < 2 &&
+        item.target.isConnected &&
+        currentValue(item) === item.raw
+      ) {
+        const delay = 1200 * (item.attempts + 1);
+        item.attempts += 1;
+        window.setTimeout(() => {
+          if (item.target.isConnected && currentValue(item) === item.raw) {
+            queueTarget(item);
+          }
+        }, delay);
+      }
+    }
   } finally {
     flushing = false;
     if (queue.length) scheduleFlush();

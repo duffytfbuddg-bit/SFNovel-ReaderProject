@@ -105,7 +105,7 @@ pub(crate) async fn translate_segments(
             if cached.provider == provider_id
                 && cached.source_language == SOURCE_LANGUAGE
                 && cached.target_language == TARGET_LANGUAGE
-                && cached.translated_segments.len() == segments.len()
+                && cache_usable(&segments, &cached.translated_segments)
             {
                 return Ok(cached.translated_segments);
             }
@@ -139,6 +139,7 @@ pub(crate) async fn translate_segments(
         translated[segment_index].clear();
     }
 
+    let mut incomplete = false;
     if !chunks.is_empty() {
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(45))
@@ -163,55 +164,103 @@ pub(crate) async fn translate_segments(
                 }
                 let batch = &chunks[cursor..end];
                 let queries: Vec<String> = batch.iter().map(|chunk| chunk.text.clone()).collect();
-                let results = request_google_translation(&client, api_key, &queries).await?;
-                if results.len() != batch.len() {
-                    return Err(AppError::upstream("Google Cloud 翻译返回的段落数量不匹配"));
-                }
-                for (chunk, result) in batch.iter().zip(results) {
-                    append_translated_chunk(&mut translated, chunk, &unescape_google_text(&result));
+                match request_google_translation(&client, api_key, &queries).await {
+                    Ok(results) if results.len() == batch.len() => {
+                        for (chunk, result) in batch.iter().zip(results) {
+                            let text = unescape_google_text(&result);
+                            if still_untranslated(&chunk.text, &text) {
+                                incomplete = true;
+                            }
+                            append_translated_chunk(&mut translated, chunk, &text);
+                        }
+                    }
+                    // Keep the source chunk instead of discarding every chunk
+                    // translated so far; the payload is left uncached below so
+                    // a later call can complete it.
+                    _ => {
+                        incomplete = true;
+                        for chunk in batch {
+                            append_translated_chunk(&mut translated, chunk, &chunk.text);
+                        }
+                    }
                 }
                 cursor = end;
             }
         } else {
+            // Consumer-facing endpoints are not bulk APIs. Keep requests serial
+            // and introduce a small pause to reduce the chance of throttling.
+            let delay_ms = match provider {
+                TranslationProvider::GoogleFree => 120,
+                TranslationProvider::DeeplFree => 800,
+                TranslationProvider::TencentTransmart => 250,
+                TranslationProvider::GoogleCloud => 0,
+            };
             for (index, chunk) in chunks.iter().enumerate() {
-                let result = match provider {
-                    TranslationProvider::GoogleFree => {
-                        request_google_web_translation(&client, &chunk.text).await?
+                // One retry covers transient throttling and pass-through
+                // results; a chunk that still fails keeps its source text
+                // instead of discarding the whole payload.
+                let mut attempt =
+                    request_provider_translation(provider, &client, &chunk.text).await;
+                if attempt
+                    .as_deref()
+                    .is_ok_and(|text| still_untranslated(&chunk.text, text))
+                {
+                    attempt = Err(AppError::upstream("翻译服务返回了原文"));
+                }
+                if attempt.is_err() {
+                    tokio::time::sleep(std::time::Duration::from_millis(delay_ms.max(250))).await;
+                    attempt =
+                        request_provider_translation(provider, &client, &chunk.text).await;
+                    if attempt
+                        .as_deref()
+                        .is_ok_and(|text| still_untranslated(&chunk.text, text))
+                    {
+                        attempt = Err(AppError::upstream("翻译服务返回了原文"));
                     }
-                    TranslationProvider::DeeplFree => {
-                        request_deepl_free_translation(&client, &chunk.text).await?
+                }
+                match attempt {
+                    Ok(result) => append_translated_chunk(&mut translated, chunk, &result),
+                    Err(_) => {
+                        incomplete = true;
+                        append_translated_chunk(&mut translated, chunk, &chunk.text);
                     }
-                    TranslationProvider::TencentTransmart => {
-                        request_tencent_transmart_translation(&client, &chunk.text).await?
-                    }
-                    TranslationProvider::GoogleCloud => unreachable!("handled above"),
-                };
-                append_translated_chunk(&mut translated, chunk, &result);
-                // Consumer-facing endpoints are not bulk APIs. Keep requests serial
-                // and introduce a small pause to reduce the chance of throttling.
+                }
                 if index + 1 < chunks.len() {
-                    let delay_ms = match provider {
-                        TranslationProvider::GoogleFree => 120,
-                        TranslationProvider::DeeplFree => 800,
-                        TranslationProvider::TencentTransmart => 250,
-                        TranslationProvider::GoogleCloud => 0,
-                    };
                     tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
                 }
             }
         }
     }
 
-    persist_cache(
-        &cache_path,
-        &TranslationCacheEntry {
-            provider: provider_id.to_string(),
-            source_language: SOURCE_LANGUAGE.to_string(),
-            target_language: TARGET_LANGUAGE.to_string(),
-            translated_segments: translated.clone(),
-        },
-    )?;
+    // Incomplete payloads stay uncached so the next call retries the
+    // chunks that kept their source text instead of freezing them.
+    if !incomplete {
+        persist_cache(
+            &cache_path,
+            &TranslationCacheEntry {
+                provider: provider_id.to_string(),
+                source_language: SOURCE_LANGUAGE.to_string(),
+                target_language: TARGET_LANGUAGE.to_string(),
+                translated_segments: translated.clone(),
+            },
+        )?;
+    }
     Ok(translated)
+}
+
+async fn request_provider_translation(
+    provider: TranslationProvider,
+    client: &reqwest::Client,
+    text: &str,
+) -> AppResult<String> {
+    match provider {
+        TranslationProvider::GoogleFree => request_google_web_translation(client, text).await,
+        TranslationProvider::DeeplFree => request_deepl_free_translation(client, text).await,
+        TranslationProvider::TencentTransmart => {
+            request_tencent_transmart_translation(client, text).await
+        }
+        TranslationProvider::GoogleCloud => unreachable!("handled above"),
+    }
 }
 
 fn append_translated_chunk(
@@ -540,6 +589,20 @@ fn persist_cache(path: &PathBuf, entry: &TranslationCacheEntry) -> AppResult<()>
     replace_file(path, &bytes, "Google 翻译缓存")
 }
 
+/// A result is a pass-through when the provider returned the source text
+/// unchanged; such results must not be cached as translations.
+fn still_untranslated(source: &str, translated: &str) -> bool {
+    contains_han(source) && source.trim() == translated.trim()
+}
+
+fn cache_usable(sources: &[String], cached: &[String]) -> bool {
+    sources.len() == cached.len()
+        && sources
+            .iter()
+            .zip(cached)
+            .all(|(source, translated)| !still_untranslated(source, translated))
+}
+
 fn contains_han(value: &str) -> bool {
     value.chars().any(|character| {
         matches!(
@@ -651,7 +714,7 @@ fn unescape_google_text(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{contains_han, split_text, unescape_google_text};
+    use super::{cache_usable, contains_han, split_text, still_untranslated, unescape_google_text};
 
     #[test]
     fn identifies_chinese_without_rejecting_ascii() {
@@ -664,6 +727,18 @@ mod tests {
         let chunks = split_text("甲乙丙丁戊己", 3);
         assert_eq!(chunks.concat(), "甲乙丙丁戊己");
         assert!(chunks.iter().all(|chunk| chunk.chars().count() <= 3));
+    }
+
+    #[test]
+    fn rejects_pass_through_results() {
+        assert!(still_untranslated("章节下载", "章节下载"));
+        assert!(!still_untranslated("章节下载", "Chapter downloads"));
+        assert!(!still_untranslated("Chapter 3", "Chapter 3"));
+        assert!(!cache_usable(&["章节".to_string()], &["章节".to_string()]));
+        assert!(cache_usable(
+            &["章节".to_string(), "3".to_string()],
+            &["Chapter".to_string(), "3".to_string()]
+        ));
     }
 
     #[test]

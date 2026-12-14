@@ -55,7 +55,7 @@ internal object AutoSigninNotifier {
     /** 发一条签到成功通知。 */
     @SuppressLint("MissingPermission")
     fun notifySigned(context: Context, message: String) {
-        send(context, "小萝帮您签到成功啦( •̀ ω •́ )✧~", message, android.R.drawable.stat_notify_sync)
+        send(context, "Daily sign-in succeeded", message, android.R.drawable.stat_notify_sync)
     }
 
     /**
@@ -67,8 +67,8 @@ internal object AutoSigninNotifier {
     @SuppressLint("MissingPermission")
     fun notifyFailureOnce(context: Context, day: String, reason: String, message: String) {
         val title = when (reason) {
-            "login" -> "自动签到失败，请重新登录"
-            "risk" -> "自动签到被风控拦截"
+            "login" -> "Daily sign-in failed. Please sign in again"
+            "risk" -> "Daily sign-in blocked by risk control"
             else -> return
         }
         if (day.isBlank()) return
@@ -102,8 +102,8 @@ internal object AutoSigninNotifier {
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         // 签到结果只需知晓、不需立刻处理，用低重要性避免夜间响铃。
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "自动签到", NotificationManager.IMPORTANCE_LOW)
-                .apply { description = "每日自动签到结果" },
+            NotificationChannel(CHANNEL_ID, "Daily sign-in", NotificationManager.IMPORTANCE_LOW)
+                .apply { description = "Daily auto sign-in result" },
         )
     }
 

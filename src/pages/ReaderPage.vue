@@ -284,9 +284,28 @@ async function translateReaderPayload(
   const textRuns = parts
     .filter((part): part is Extract<ReaderChapterPart, { type: "text" }> => part.type === "text")
     .map((part) => part.value);
-  const translated = await invoke<string[]>("translate_reader_segments", {
-    segments: [title, volume, ...textRuns],
-  });
+  // One call is capped by the backend (segments and total characters), so
+  // long chapters are translated in batches instead of failing outright.
+  const segments = [title, volume, ...textRuns];
+  const translated: string[] = [];
+  let batch: string[] = [];
+  let batchChars = 0;
+  const flushBatch = async () => {
+    if (!batch.length) return;
+    translated.push(
+      ...(await invoke<string[]>("translate_reader_segments", { segments: batch })),
+    );
+    batch = [];
+    batchChars = 0;
+  };
+  for (const segment of segments) {
+    if (batch.length && (batch.length >= 400 || batchChars + segment.length > 100_000)) {
+      await flushBatch();
+    }
+    batch.push(segment);
+    batchChars += segment.length;
+  }
+  await flushBatch();
   if (translated.length !== textRuns.length + 2) {
     throw new Error("The translator returned an unexpected number of segments.");
   }
