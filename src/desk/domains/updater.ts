@@ -14,7 +14,7 @@ export type UpdateInfo = {
 };
 
 const RELEASES_URL =
-  "https://github.com/Mios-dream/SFNovel-ReaderProject/releases";
+  "https://github.com/duffytfbuddg-bit/SFNovel-ReaderProject/releases";
 
 type UpdaterDeskOptions = {
   notify: Notify;
