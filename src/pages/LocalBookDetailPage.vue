@@ -32,6 +32,7 @@ import DirectoryGroupTitle, {
   DIRECTORY_GROUP_HEIGHT,
 } from "../components/DirectoryGroupTitle.vue";
 import ModalShell from "../components/ModalShell.vue";
+import RefreshPageButton from "../components/RefreshPageButton.vue";
 import { useVirtualRows } from "../composables/useVirtualRows";
 import {
   formatMetric,
@@ -520,6 +521,7 @@ watch(
           <ChevronLeft :size="22" />
         </button>
         <span class="local-label"><LibraryBig :size="14" />Local book</span>
+        <RefreshPageButton />
       </header>
 
       <div class="hero-copy">

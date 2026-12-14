@@ -6,12 +6,12 @@ import {
   CircleUserRound,
   Compass,
   LibraryBig,
-  RefreshCw,
   Settings2,
   Sparkles,
 } from "@lucide/vue";
 import { ref, watch } from "vue";
 import type { AuthStatus, UserProfile, ViewName } from "../types";
+import RefreshPageButton from "./RefreshPageButton.vue";
 
 const props = defineProps<{
   active: ViewName;
@@ -27,10 +27,6 @@ const emit = defineEmits<{
   settings: [];
 }>();
 const avatarFailed = ref(false);
-
-function reloadPage() {
-  window.location.reload();
-}
 
 watch(
   () => props.profile?.avatar,
@@ -74,13 +70,7 @@ watch(
           >Local first<br /><small>Data is saved only on this device</small></span
         >
       </div>
-      <button
-        class="settings-button"
-        title="Refresh page"
-        @click="reloadPage"
-      >
-        <RefreshCw :size="20" /><span>Refresh page</span>
-      </button>
+      <RefreshPageButton labeled />
       <button
         class="settings-button"
         title="Settings"

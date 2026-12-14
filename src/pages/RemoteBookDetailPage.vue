@@ -35,6 +35,7 @@ import DirectoryGroupTitle, {
   DIRECTORY_GROUP_HEIGHT,
 } from "../components/DirectoryGroupTitle.vue";
 import ModalShell from "../components/ModalShell.vue";
+import RefreshPageButton from "../components/RefreshPageButton.vue";
 import { useBookDiscussions } from "../composables/useBookDiscussions";
 import { useVirtualRows } from "../composables/useVirtualRows";
 import { reportError } from "../composables/useToast";
@@ -447,6 +448,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
           <ChevronLeft :size="22" /><span class="desktop-nav-label">Back</span>
         </button>
         <span class="local-label"><LibraryBig :size="14" />Remote book</span>
+        <RefreshPageButton />
       </header>
       <div class="hero-copy">
         <h2>{{ novel.novelName }}</h2>
@@ -965,6 +967,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
       <button class="nav-circle" title="Back to previous page" @click="goBack">
         <ChevronLeft :size="22" /><span class="desktop-nav-label">Back</span>
       </button>
+      <RefreshPageButton />
     </header>
     <div class="detail-loading">
       {{

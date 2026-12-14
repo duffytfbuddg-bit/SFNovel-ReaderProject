@@ -13,6 +13,7 @@ import BookCommentCard from "../components/BookCommentCard.vue";
 import BookCommentDetail from "../components/BookCommentDetail.vue";
 import DiscussionDanmaku from "../components/DiscussionDanmaku.vue";
 import DiscussionTabs from "../components/DiscussionTabs.vue";
+import RefreshPageButton from "../components/RefreshPageButton.vue";
 import {
   useBookDiscussions,
   type DiscussionTab,
@@ -145,6 +146,7 @@ watch(
         <nav class="topbar-path" aria-label="Current position">
           <span v-if="novel" class="topbar-book">{{ novel.novelName }}</span>
         </nav>
+        <RefreshPageButton class="topbar-refresh" />
       </div>
     </header>
 
@@ -357,6 +359,9 @@ watch(
   border-color: #ddb29c;
   color: #a9573c;
   background: #fffaf6;
+}
+.topbar-refresh {
+  margin-left: auto;
 }
 .topbar-path {
   display: flex;
