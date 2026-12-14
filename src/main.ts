@@ -9,22 +9,22 @@ const app = createApp(App);
 
 app.config.errorHandler = (error, _instance, info) => {
   console.error(`[SF Novel Flow] Vue error: ${info}`, error);
-  reportError(error, "页面出现异常，请稍后重试");
+  reportError(error, "Page error. Please try again later.");
 };
 
 router.onError((error) => {
-  reportError(error, "页面切换失败，请稍后重试");
+  reportError(error, "Page switch failed. Please try again later.");
 });
 
 window.addEventListener("error", (event) => {
   if (event instanceof ErrorEvent && (event.error || event.message)) {
-    reportError(event.error || event.message, "应用运行异常，请稍后重试");
+    reportError(event.error || event.message, "App error, please try again later");
   }
 });
 
 window.addEventListener("unhandledrejection", (event) => {
   event.preventDefault();
-  reportError(event.reason, "异步操作失败，请稍后重试");
+  reportError(event.reason, "Async operation failed, please try again later");
 });
 
 app.use(router).mount("#app");

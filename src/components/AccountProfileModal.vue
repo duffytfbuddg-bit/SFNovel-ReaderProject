@@ -53,7 +53,7 @@ function balance(value: number | null) {
     <section class="modal glass" aria-labelledby="account-profile-title">
       <template v-if="loading && !profile">
         <div class="loading-state">
-          <LoaderCircle class="spin" :size="26" /><span>正在读取账户信息</span>
+          <LoaderCircle class="spin" :size="26" /><span>Loading account info</span>
         </div>
       </template>
       <template v-else-if="profile">
@@ -65,45 +65,45 @@ function balance(value: number | null) {
             <img
               v-if="profile.avatar && !avatarFailed"
               :src="profile.avatar"
-              :alt="`${profile.nickName} 的头像`"
+              :alt="`${profile.nickName} avatar`"
               @error="avatarFailed = true"
             />
             <span v-else>{{ avatarLabel }}</span>
           </div>
           <div class="profile-copy">
             <div class="profile-tagline">
-              <span class="account-tag">SF 账号</span>
+              <span class="account-tag">SF Account</span>
               <button
                 class="signin-button"
                 :disabled="!auth.appAuthenticated"
                 :title="
-                  auth.appAuthenticated ? '每日签到' : '连接 App 登录后可签到'
+                  auth.appAuthenticated ? 'Daily sign-in' : 'Connect app login to enable sign-in'
                 "
                 @click="emit('signin')"
               >
-                <CalendarCheck2 :size="15" />签到
+                <CalendarCheck2 :size="15" />Sign in
               </button>
             </div>
             <h2 id="account-profile-title">{{ profile.nickName }}</h2>
           </div>
         </header>
 
-        <div class="balance-grid" aria-label="账户余额">
+        <div class="balance-grid" aria-label="Account balance">
           <article>
-            <Flame :size="18" /><span>火券</span
+            <Flame :size="18" /><span>Fire coupons</span
             ><strong>{{ balance(profile.fireMoneyRemain) }}</strong>
           </article>
           <article>
-            <Ticket :size="18" /><span>代券</span
+            <Ticket :size="18" /><span>Vouchers</span
             ><strong>{{ balance(profile.couponsRemain) }}</strong>
           </article>
           <article>
-            <Ticket :size="18" /><span>月票</span
+            <Ticket :size="18" /><span>Monthly tickets</span
             ><strong>{{ balance(profile.monthlyTicket) }}</strong>
           </article>
         </div>
         <div v-if="profile.vipDetailsAvailable" class="membership">
-          <CircleUserRound :size="17" /><span>VIP 等级</span
+          <CircleUserRound :size="17" /><span>VIP level</span
           ><strong>{{
             profile.vipSystem === "new"
               ? `VIP ${profile.vipLevel} / ${profile.vipName}`
@@ -111,37 +111,37 @@ function balance(value: number | null) {
           }}</strong>
         </div>
         <div v-else class="app-details-hint">
-          <Smartphone :size="17" />暂时无法读取 VIP 资料
+          <Smartphone :size="17" />VIP info unavailable right now
         </div>
         <p v-if="error" class="error-message">{{ error }}</p>
       </template>
       <div v-else class="empty-state">
         <CircleUserRound :size="28" />
-        <p>{{ error || "暂未获取到账号资料" }}</p>
+        <p>{{ error || "Account info not available yet" }}</p>
       </div>
-      <section class="credential-summary" aria-label="登录凭证状态">
-        <strong>登录状态</strong>
+      <section class="credential-summary" aria-label="Login credential status">
+        <strong>Login status</strong>
         <div class="credential-icons">
           <span
             v-if="auth.appAuthenticated"
             class="credential-icon app"
-            title="App 登录已连接"
+            title="App login connected"
             ><Smartphone :size="18"
           /></span>
           <span
             v-if="auth.webAuthenticated"
             class="credential-icon web"
-            title="网站登录已连接"
+            title="Website login connected"
             ><Globe2 :size="18"
           /></span>
         </div>
       </section>
       <div class="account-actions">
         <button class="connections-button" @click="emit('manageConnections')">
-          <Settings2 :size="16" />管理登录
+          <Settings2 :size="16" />Manage login
         </button>
         <button class="logout-button" @click="emit('logout')">
-          <LogOut :size="16" />退出全部账户
+          <LogOut :size="16" />Sign out of all accounts
         </button>
       </div>
     </section>

@@ -36,7 +36,7 @@ const emit = defineEmits<{
     <img
       v-if="novel.novelCover"
       :src="novel.novelCover"
-      :alt="`${novel.novelName} 封面`"
+      :alt="`${novel.novelName} cover`"
     />
     <div v-else class="novel-cover-placeholder" aria-hidden="true">
       <ImageIcon v-if="novel.bookshelfType === 'comic'" :size="25" />
@@ -58,13 +58,13 @@ const emit = defineEmits<{
           <FileText v-else :size="12" />
           <span class="media-type-label">{{
             novel.bookshelfType === "audio"
-              ? "有声"
+              ? "Audio"
               : novel.bookshelfType === "comic"
-                ? "漫画"
-                : "文字"
+                ? "Comic"
+                : "Novel"
           }}</span>
         </p>
-        <p class="updated">更新于 {{ formatDate(novel.lastUpdateTime) }}</p>
+        <p class="updated">Updated {{ formatDate(novel.lastUpdateTime) }}</p>
       </div>
     </div>
     <div class="novel-actions">
@@ -76,10 +76,10 @@ const emit = defineEmits<{
         }"
         :title="
           novel.bookshelfType === 'audio'
-            ? `选择有声章节并下载：${novel.novelName}`
+            ? `Select audiobook chapters to download: ${novel.novelName}`
             : novel.bookshelfType === 'comic'
-              ? `选择漫画章节并下载：${novel.novelName}`
-              : `选择章节并下载：${novel.novelName}`
+              ? `Select comic chapters to download: ${novel.novelName}`
+              : `Select chapters to download: ${novel.novelName}`
         "
         @click.stop="emit('select', novel, bookType)"
       >

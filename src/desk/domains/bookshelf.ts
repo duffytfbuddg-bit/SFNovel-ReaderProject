@@ -22,15 +22,15 @@ export function createBookshelfDesk({
   const bookshelfGroupNames = ref<string[]>([]);
   const bookshelfLoading = ref(false);
   const bookshelfLoaded = ref(false);
-  const bookshelfCategory = ref("全部");
+  const bookshelfCategory = ref("All");
   const bookshelfPage = ref(1);
   const bookshelfPageSize = 12;
   let bookshelfRequest: Promise<void> | undefined;
 
   const bookshelfCategoryFor = (novel: Novel) =>
-    novel.bookshelfName || "未分类";
+    novel.bookshelfName || "Uncategorized";
   const bookshelfCategories = computed(() => [
-    "全部",
+    "All",
     ...Array.from(
       new Set([
         ...bookshelfGroupNames.value,
@@ -39,7 +39,7 @@ export function createBookshelfDesk({
     ),
   ]);
   const filteredBookshelf = computed(() =>
-    bookshelfCategory.value === "全部"
+    bookshelfCategory.value === "All"
       ? bookshelf.value
       : bookshelf.value.filter(
           (novel) => bookshelfCategoryFor(novel) === bookshelfCategory.value,
@@ -59,7 +59,7 @@ export function createBookshelfDesk({
     bookshelf.value = [];
     bookshelfGroupNames.value = [];
     bookshelfLoaded.value = false;
-    bookshelfCategory.value = "全部";
+    bookshelfCategory.value = "All";
     bookshelfPage.value = 1;
   }
 
@@ -67,7 +67,7 @@ export function createBookshelfDesk({
     await refreshAuthStatus();
     if (!auth.value.appAuthenticated && !auth.value.webAuthenticated) {
       requestCredentials();
-      notify("登录 App 或网站后即可读取书架");
+      notify("Sign in with the app or website to load your bookshelf");
       return;
     }
     bookshelfLoading.value = true;
@@ -79,10 +79,10 @@ export function createBookshelfDesk({
       bookshelfGroupNames.value = response.categories;
       bookshelfLoaded.value = true;
       if (!bookshelfCategories.value.includes(bookshelfCategory.value))
-        bookshelfCategory.value = "全部";
+        bookshelfCategory.value = "All";
       bookshelfPage.value = 1;
     } catch (error) {
-      notify(nativeErrorMessage(error, "读取书架失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to read bookshelf"), "error");
     } finally {
       bookshelfLoading.value = false;
     }

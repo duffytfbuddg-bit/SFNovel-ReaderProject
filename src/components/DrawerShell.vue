@@ -57,8 +57,8 @@ function setBody(element: Element | ComponentPublicInstance | null) {
           <button
             class="drawer-close"
             type="button"
-            title="关闭"
-            aria-label="关闭"
+            title="Close"
+            aria-label="Close"
             @click="emit('close')"
           >
             <X :size="18" />

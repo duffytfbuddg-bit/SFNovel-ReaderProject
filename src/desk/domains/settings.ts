@@ -96,7 +96,7 @@ export function createSettingsDesk(notify: Notify) {
       contentDictionarySize.value = dictionary.size;
       googleTranslationConfigured.value = configured;
     } catch (error) {
-      notify(nativeErrorMessage(error, "读取设置失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to read settings"), "error");
     }
   }
 
@@ -126,9 +126,9 @@ export function createSettingsDesk(notify: Notify) {
   async function openAppSettings() {
     try {
       await invoke("open_app_settings");
-      notify("请在应用详情页找到「自启动」并开启", "info");
+      notify("Find Auto-start in the app info page and enable it", "info");
     } catch (error) {
-      notify(nativeErrorMessage(error, "打开应用设置失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to open app settings"), "error");
     }
   }
 
@@ -138,9 +138,9 @@ export function createSettingsDesk(notify: Notify) {
     backgroundPending.value = "battery";
     try {
       const granted = await invoke<boolean>("request_ignore_battery_optimizations");
-      if (!granted) notify("未加入电池优化白名单，后台签到可能被系统中断", "info");
+      if (!granted) notify("Not exempt from battery optimization; the system may interrupt background sign-in", "info");
     } catch (error) {
-      notify(nativeErrorMessage(error, "无法申请电池优化白名单"), "error");
+      notify(nativeErrorMessage(error, "Failed to request battery optimization exemption"), "error");
     } finally {
       backgroundPending.value = null;
       await loadBackgroundPermissions();
@@ -158,10 +158,10 @@ export function createSettingsDesk(notify: Notify) {
     backgroundPending.value = "notification";
     try {
       const granted = await invoke<boolean>("request_notification_permission");
-      if (!granted) notify("未授予通知权限，签到结果不会提醒", "info");
+      if (!granted) notify("Notification permission not granted; sign-in results will not be shown", "info");
       return granted;
     } catch (error) {
-      notify(nativeErrorMessage(error, "无法打开通知设置"), "error");
+      notify(nativeErrorMessage(error, "Failed to open notification settings"), "error");
       return false;
     } finally {
       backgroundPending.value = null;
@@ -171,7 +171,7 @@ export function createSettingsDesk(notify: Notify) {
 
   async function updateContentDictionary(chapterId: number) {
     if (!Number.isInteger(chapterId) || chapterId <= 0) {
-      notify("请输入有效的章节编号");
+      notify("Enter a valid chapter number");
       return;
     }
     contentDictionaryChapterId.value = chapterId;
@@ -182,9 +182,9 @@ export function createSettingsDesk(notify: Notify) {
         { chapterId },
       );
       contentDictionarySize.value = result.size;
-      notify("正文恢复字典已更新，新增 " + (result.added ?? 0) + " 个字符");
+      notify("Content dictionary updated, added " + (result.added ?? 0) + " characters");
     } catch (error) {
-      notify(nativeErrorMessage(error, "正文恢复字典更新失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to update content dictionary"), "error");
     } finally {
       contentDictionaryUpdating.value = false;
     }
@@ -192,7 +192,7 @@ export function createSettingsDesk(notify: Notify) {
 
   async function saveGoogleTranslationKey(apiKey: string) {
     if (!apiKey.trim()) {
-      notify("请输入 Google Cloud Translation API 密钥");
+      notify("Enter a Google Cloud Translation API key");
       return;
     }
     translationSaving.value = true;
@@ -201,9 +201,9 @@ export function createSettingsDesk(notify: Notify) {
         "set_google_translation_api_key",
         { apiKey },
       );
-      notify("Google 翻译密钥已安全保存");
+      notify("Google translation key saved securely");
     } catch (error) {
-      notify(nativeErrorMessage(error, "保存 Google 翻译密钥失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to save Google translation key"), "error");
     } finally {
       translationSaving.value = false;
     }
@@ -216,9 +216,9 @@ export function createSettingsDesk(notify: Notify) {
         "set_google_translation_api_key",
         { apiKey: "" },
       );
-      notify("Google 翻译密钥已删除");
+      notify("Google translation key deleted");
     } catch (error) {
-      notify(nativeErrorMessage(error, "删除 Google 翻译密钥失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to delete Google translation key"), "error");
     } finally {
       translationSaving.value = false;
     }
@@ -232,13 +232,13 @@ export function createSettingsDesk(notify: Notify) {
         saved.storage.useExternalStorage &&
         !(await invoke<boolean>("ensure_external_storage_access"))
       ) {
-        notify("外部存储不可用，请授权或在设置中切换为内部存储", "error");
+        notify("External storage unavailable. Grant permission or switch to internal storage in Settings.", "error");
         return;
       }
       settingsOpen.value = false;
-      notify("设置已更新");
+      notify("Settings updated");
     } catch (error) {
-      notify(nativeErrorMessage(error, "保存设置失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to save settings"), "error");
     } finally {
       settingsSaving.value = false;
     }

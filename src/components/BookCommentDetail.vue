@@ -25,7 +25,7 @@ const avatarFailed = ref(false);
 const failedReplies = reactive(new Set<number>());
 let request = 0;
 
-const initial = computed(() => props.comment.userName.trim().slice(0, 1) || "读");
+const initial = computed(() => props.comment.userName.trim().slice(0, 1) || "R");
 const content = computed(() => cleanText(props.comment.content));
 const createdAt = computed(() => formatDate(props.comment.createdAt, true));
 
@@ -79,7 +79,7 @@ async function load(reset = true) {
     hasMore.value = result.hasMore;
   } catch (cause) {
     if (currentRequest === request)
-      error.value = nativeErrorMessage(cause, "回复加载失败");
+      error.value = nativeErrorMessage(cause, "Failed to load replies");
   } finally {
     if (currentRequest === request) {
       loading.value = false;
@@ -111,7 +111,7 @@ watch(
     :open="true"
     align="end"
     size="detail"
-    title="讨论详情"
+    title="Discussion details"
     @close="close"
   >
     <div class="detail-body">
@@ -121,7 +121,7 @@ watch(
           <img
             v-if="comment.avatar && !avatarFailed"
             :src="comment.avatar"
-            :alt="`${comment.userName} 的头像`"
+            :alt="`${comment.userName} avatar`"
             @error="avatarFailed = true"
           />
         </div>
@@ -129,43 +129,43 @@ watch(
           <div>
             <strong>{{ comment.userName }}</strong>
             <span v-if="comment.roleName" class="detail-role">{{ comment.roleName }}</span>
-            <span v-if="comment.isStick" class="detail-role stick">置顶</span>
+            <span v-if="comment.isStick" class="detail-role stick">Pinned</span>
           </div>
           <time v-if="createdAt">{{ createdAt }}</time>
         </div>
         <h2 v-if="comment.title">{{ comment.title }}</h2>
         <p class="detail-content">{{ content }}</p>
         <footer class="detail-stats">
-          <span><MessageCircle :size="15" />{{ comment.replyCount }} 条回复</span>
-          <span><Heart :size="15" />{{ comment.likeCount }} 人喜欢</span>
+          <span><MessageCircle :size="15" />{{ comment.replyCount }} replies</span>
+          <span><Heart :size="15" />{{ comment.likeCount }} likes</span>
         </footer>
       </section>
 
       <section class="replies-section" aria-labelledby="replies-title">
         <header class="replies-heading">
-          <h3 id="replies-title">回复</h3>
+          <h3 id="replies-title">Replies</h3>
           <span>{{ replies.length || comment.replyCount }}</span>
         </header>
 
         <div v-if="loading" class="replies-state">
-          <LoaderCircle class="spin" :size="20" />正在读取回复
+          <LoaderCircle class="spin" :size="20" />Loading replies
         </div>
         <div v-else-if="error && !replies.length" class="replies-state error">
           <span>{{ error }}</span>
-          <button type="button" @click="load()">重试</button>
+          <button type="button" @click="load()">Retry</button>
         </div>
         <div v-else-if="!replies.length" class="replies-state">
-          <MessageCircle :size="20" />暂无回复
+          <MessageCircle :size="20" />No replies yet
         </div>
         <template v-else>
           <div class="reply-list">
             <article v-for="reply in replies" :key="reply.replyId" class="reply-item">
               <div class="reply-avatar">
-                <span>{{ reply.userName.trim().slice(0, 1) || "读" }}</span>
+                <span>{{ reply.userName.trim().slice(0, 1) || "R" }}</span>
                 <img
                   v-if="reply.avatar && !failedReplies.has(reply.replyId)"
                   :src="reply.avatar"
-                  :alt="`${reply.userName} 的头像`"
+                  :alt="`${reply.userName} avatar`"
                   @error="failedReplies.add(reply.replyId)"
                 />
               </div>
@@ -173,7 +173,7 @@ watch(
                 <header>
                   <strong>{{ reply.userName }}</strong>
                   <span v-if="reply.repliedUserName"
-                    >回复 {{ reply.repliedUserName }}</span
+                    >Reply to {{ reply.repliedUserName }}</span
                   >
                   <time>{{ formatDate(reply.createdAt) }}</time>
                 </header>
@@ -192,7 +192,7 @@ watch(
             @click="load(false)"
           >
             <LoaderCircle v-if="loadingMore" class="spin" :size="16" />
-            {{ loadingMore ? "正在加载" : "加载更多回复" }}
+            {{ loadingMore ? "Loading" : "Load more replies" }}
           </button>
         </template>
       </section>

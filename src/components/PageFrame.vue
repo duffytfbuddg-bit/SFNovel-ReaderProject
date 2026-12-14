@@ -36,7 +36,7 @@ function navigate(view: ViewName) {
     <slot />
     <button
       class="queue-fab"
-      title="打开下载列表"
+      title="Open download list"
       @click="jobs.queueOpen.value = true"
     >
       <CloudDownload :size="22" />

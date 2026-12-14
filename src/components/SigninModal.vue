@@ -16,7 +16,7 @@ const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 
 const isAndroid = /Android/i.test(navigator.userAgent);
-const autoSigninTime = isAndroid ? "每 2 小时检查" : "应用运行时检查";
+const autoSigninTime = isAndroid ? "Checks every 2 hours" : "Check while the app runs";
 
 const {
   overview,
@@ -76,10 +76,10 @@ function weekItemToday(item: SigninWeekItem) {
 }
 
 function rewardState(reward: SigninReward) {
-  if (reward.isFinish || reward.status === 1) return "已领取";
-  if (reward.status === 0) return "可领取";
-  if (reward.status === -1) return "未达成";
-  return "暂不可领";
+  if (reward.isFinish || reward.status === 1) return "Claimed";
+  if (reward.status === 0) return "Available to claim";
+  if (reward.status === -1) return "Not reached";
+  return "Not available yet";
 }
 
 function rewardTitle(reward: SigninReward) {
@@ -99,7 +99,7 @@ function weekDayLabel(item: SigninWeekItem) {
   const value = item.date.slice(0, 10);
   const date = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return "";
-  return ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][
+  return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][
     date.getUTCDay()
   ];
 }
@@ -125,9 +125,9 @@ watch(
       <header class="modal-header">
         <div class="title-block">
           <span class="modal-icon"><CalendarCheck2 :size="22" /></span>
-          <h2 id="signin-title">签到</h2>
+          <h2 id="signin-title">Sign in</h2>
         </div>
-        <button class="icon-button" title="关闭" @click="emit('close')">
+        <button class="icon-button" title="Close" @click="emit('close')">
           <X :size="20" />
         </button>
       </header>
@@ -137,21 +137,21 @@ watch(
           <LoaderCircle v-if="loading" class="spin" :size="22" />
           <CalendarCheck2 v-else :size="22" />
           <span>{{
-            loading ? "正在读取签到信息" : "暂未读取到签到信息"
+            loading ? "Loading sign-in info" : "Sign-in info not loaded yet"
           }}</span>
         </div>
 
-        <section v-else class="signin-card" aria-label="本周签到">
+        <section v-else class="signin-card" aria-label="This week sign-in">
           <div class="summary">
             <div class="summary-stat">
-              <span>连续签到</span>
+              <span>Sign-in streak</span>
               <strong
                 >{{ overview.continueDays.totalContinueDays
-                }}<small>天</small></strong
+                }}<small>days</small></strong
               >
             </div>
             <div class="summary-stat">
-              <span>本周签到</span>
+              <span>This week sign-in</span>
               <strong
                 >{{ weekSignedCount
                 }}<small>/{{ week.length }}</small></strong
@@ -165,17 +165,17 @@ watch(
             >
               <LoaderCircle v-if="signing" class="spin" :size="17" />
               <Check v-else-if="todaySigned" :size="17" />
-              <span>{{ todaySigned ? "已签到" : "签到" }}</span>
+              <span>{{ todaySigned ? "Signed in" : "Sign in" }}</span>
             </button>
           </div>
           <div v-if="showBackgroundHint" class="background-hint">
             <span class="background-hint-text">
-              自动签到需要后台权限，请在设置中开启
+              Auto sign-in needs background permission. Enable it in Settings.
             </span>
           </div>
           <div class="auto-signin">
             <div class="auto-signin-copy">
-              <span class="auto-signin-label">自动签到</span>
+              <span class="auto-signin-label">Auto sign-in</span>
               <span class="auto-signin-time">{{
                 noticeText || autoSigninTime
               }}</span>
@@ -184,7 +184,7 @@ watch(
               type="button"
               class="auto-signin-switch"
               role="switch"
-              aria-label="自动签到"
+              aria-label="Auto sign-in"
               :aria-checked="autoSigninEnabled"
               :disabled="autoSigninSaving"
               @click="toggleAutoSignin"
@@ -222,9 +222,9 @@ watch(
             <article
               class="day-card full-week"
               :class="{ complete: weekSignedCount === 7 }"
-              aria-label="满签7天奖励"
+              aria-label="7-day full sign-in reward"
             >
-              <span class="day-name">满签7天</span>
+              <span class="day-name">7-day full sign-in</span>
               <span class="day-icon-wrap">
                 <span class="gift-mark"><Gift :size="20" /></span>
                 <span v-if="weeklyPrizes.length" class="day-count">
@@ -234,10 +234,10 @@ watch(
             </article>
           </div>
 
-          <section class="streak-rewards" aria-label="连签奖励">
+          <section class="streak-rewards" aria-label="Streak reward">
             <div class="section-heading">
-              <h3><Gift :size="16" />连签奖励</h3>
-              <span v-if="claimableCount">{{ claimableCount }} 项可领取</span>
+              <h3><Gift :size="16" />Streak reward</h3>
+              <span v-if="claimableCount">{{ claimableCount }} available to claim</span>
             </div>
             <div v-if="overview.rewards.length" class="reward-list">
               <article
@@ -265,14 +265,14 @@ watch(
                     class="spin"
                     :size="15"
                   />
-                  <span>领取</span>
+                  <span>Claim</span>
                 </button>
                 <span v-else class="reward-state">{{
                   rewardState(reward)
                 }}</span>
               </article>
             </div>
-            <p v-else class="empty-rewards">暂无连签奖励</p>
+            <p v-else class="empty-rewards">No streak rewards yet</p>
           </section>
         </section>
       </div>

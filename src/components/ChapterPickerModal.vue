@@ -20,7 +20,7 @@
             <h2>{{ novel?.novelName }}</h2>
             <p class="chapter-subtitle">
               {{ novel?.authorName }} ·
-              {{ novel?.isFinish ? "已完结" : "连载中" }} · 更新于
+              {{ novel?.isFinish ? "Completed" : "Ongoing" }} · Updated
               {{ novel ? formatDate(novel.lastUpdateTime) : "" }}
             </p>
           </div>
@@ -30,13 +30,13 @@
         </p>
       </header>
       <div v-if="loading" class="chapter-loading">
-        <LoaderCircle class="spin" :size="24" />正在读取章节目录
+        <LoaderCircle class="spin" :size="24" />Loading chapter list
       </div>
       <template v-else>
         <nav
           v-if="downloadModes.length > 1"
           class="download-tabs"
-          aria-label="下载类型"
+          aria-label="Download type"
         >
           <button
             v-for="item in downloadModes"
@@ -54,7 +54,7 @@
           :disabled="!selectableIds.length"
           @click="emit('toggleAll')"
         >
-          {{ allSelected ? "取消全选" : "全选可下载内容" }}（{{
+          {{ allSelected ? "Clear selection" : "Select all downloadable content" }}（{{
             selectedCount
           }}/{{ selectableIds.length }}）
         </button>
@@ -75,7 +75,7 @@
                 :disabled="!row.ids.length"
                 @click="togglePickerVolume(row)"
               >
-                {{ row.allSelected ? "取消全选" : "全选本卷" }}（{{
+                {{ row.allSelected ? "Clear selection" : "Select all in this volume" }}（{{
                   row.selectedCount
                 }}/{{ row.ids.length }}）
               </button>
@@ -97,7 +97,7 @@
                 "
               /><span class="chapter-title">{{ row.title }}</span
               ><span v-if="row.downloaded" class="chapter-state downloaded"
-                ><CheckCircle2 :size="15" />已下载</span
+                ><CheckCircle2 :size="15" />Downloaded</span
               ><span
                 v-else-if="row.isVip"
                 class="chapter-state vip"
@@ -105,11 +105,11 @@
                 ><LockKeyholeOpen
                   v-if="row.unlocked"
                   :size="15"
-                  aria-label="已解锁"
+                  aria-label="Unlocked"
                 /><LockKeyhole
                   v-else
                   :size="15"
-                  aria-label="VIP 章节"
+                  aria-label="VIP chapter"
                 />{{ row.lockLabel }}</span
               ></label
             >
@@ -126,10 +126,10 @@
         >
           {{
             mode === "audio"
-              ? "下载选中有声内容"
+              ? "Download selected audiobook content"
               : mode === "comic"
-                ? "下载选中漫画"
-                : "下载选中章节"
+                ? "Download selected comic"
+                : "Download selected chapters"
           }}
         </button></template
       >
@@ -228,7 +228,7 @@ const allChapters = computed<SelectableChapter[]>(() =>
 const audioVolumes = computed<AudioVolume[]>(() => {
   const grouped = new Map<string, AudioVolume>();
   for (const chapter of props.audioChapters) {
-    const title = chapter.volume.trim() || "未分卷";
+    const title = chapter.volume.trim() || "No volumes";
     const volume = grouped.get(title);
     if (volume) volume.chapters.push(chapter);
     else grouped.set(title, { title, chapters: [chapter] });
@@ -237,8 +237,8 @@ const audioVolumes = computed<AudioVolume[]>(() => {
 });
 const downloadModes = computed(() => {
   const modes: Array<{ mode: MediaType; label: string }> = [];
-  if (props.volumes.length) modes.push({ mode: "novel", label: "小说" });
-  if (props.audioChapters.length) modes.push({ mode: "audio", label: "有声" });
+  if (props.volumes.length) modes.push({ mode: "novel", label: "Novel" });
+  if (props.audioChapters.length) modes.push({ mode: "audio", label: "Audio" });
   return modes;
 });
 const selectedIdSet = computed(() => new Set(props.selectedIds));
@@ -304,10 +304,10 @@ function pickerChapterRow(
     lockLabel:
       props.mode === "comic"
         ? unlocked
-          ? "已解锁"
-          : "VIP 章节"
+          ? "Unlocked"
+          : "VIP chapter"
         : props.mode === "novel" && unlocked
-          ? "已解锁"
+          ? "Unlocked"
           : "VIP",
     canSelect: canDownload(chapter),
   };

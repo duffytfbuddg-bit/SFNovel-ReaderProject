@@ -44,13 +44,13 @@ const mediaKind = computed<"novel" | "audio" | "comic">(
 );
 const mediaLabel = computed(() =>
   mediaKind.value === "audio"
-    ? "有声"
+    ? "Audio"
     : mediaKind.value === "comic"
-      ? "漫画"
-      : "小说",
+      ? "Comic"
+      : "Novel",
 );
 const tabLabel = computed(() =>
-  activeTab.value === "reviews" ? "书评" : "评论",
+  activeTab.value === "reviews" ? "Book reviews" : "Comments",
 );
 const contextTags = computed(() => {
   const work = novel.value;
@@ -58,7 +58,7 @@ const contextTags = computed(() => {
   return [
     work.typeName || work.bookshelfName,
     work.categoryName,
-    work.isFinish ? "已完结" : "连载中",
+    work.isFinish ? "Completed" : "Ongoing",
     ...(work.tags || []),
   ]
     .filter((tag): tag is string => Boolean(tag))
@@ -75,7 +75,7 @@ const latestChapter = computed(
 function formatMetric(value?: number) {
   if (value == null) return "--";
   if (value >= 10000)
-    return `${(value / 10000).toFixed(value >= 100000 ? 0 : 1)}万`;
+    return `${(value / 10000).toFixed(value >= 100000 ? 0 : 1)}K`;
   return value.toLocaleString("zh-CN");
 }
 
@@ -139,10 +139,10 @@ watch(
   <main ref="pageElement" class="feedback-page" @scroll.passive="handleScroll">
     <header class="feedback-topbar">
       <div class="topbar-inner">
-        <button class="back-button" title="返回作品详情" @click="goBack">
-          <ChevronLeft :size="20" /><span>返回</span>
+        <button class="back-button" title="Back to book details" @click="goBack">
+          <ChevronLeft :size="20" /><span>Back</span>
         </button>
-        <nav class="topbar-path" aria-label="当前位置">
+        <nav class="topbar-path" aria-label="Current position">
           <span v-if="novel" class="topbar-book">{{ novel.novelName }}</span>
         </nav>
       </div>
@@ -164,7 +164,7 @@ watch(
               <img
                 v-if="novel.novelCover"
                 :src="novel.novelCover"
-                :alt="`${novel.novelName} 封面`"
+                :alt="`${novel.novelName} cover`"
               />
               <BookOpen v-else :size="34" />
             </div>
@@ -178,32 +178,32 @@ watch(
 
           <div class="context-copy">
             <h1>{{ novel.novelName }}</h1>
-            <p class="context-author">{{ novel.authorName || "未知作者" }}</p>
+            <p class="context-author">{{ novel.authorName || "Unknown author" }}</p>
             <div class="context-tags">
               <span v-for="tag in contextTags" :key="tag">{{ tag }}</span>
             </div>
             <div class="context-stats">
               <div>
                 <strong>{{ formatMetric(novel.chapterCount) }}</strong>
-                <span>章节</span>
+                <span>Chapters</span>
               </div>
               <div>
                 <strong>{{ formatMetric(novel.characterCount) }}</strong>
-                <span>字数</span>
+                <span>Word count</span>
               </div>
               <div>
                 <strong>{{ formatMetric(novel.markCount) }}</strong>
-                <span>收藏</span>
+                <span>Favorite</span>
               </div>
             </div>
             <button class="context-detail" @click="goDetail">
-              <span>查看作品详情</span><ArrowUpRight :size="15" />
+              <span>View book details</span><ArrowUpRight :size="15" />
             </button>
           </div>
         </section>
 
         <section v-if="latestChapter" class="context-update">
-          <span>最近更新</span>
+          <span>Latest update</span>
           <p>{{ latestChapter }}</p>
           <time>{{
             formatDate(novel.latestChapterTime || novel.lastUpdateTime)
@@ -224,7 +224,7 @@ watch(
         <div
           v-if="current.loading"
           class="feedback-skeletons"
-          aria-label="正在读取讨论"
+          aria-label="Loading discussion"
         >
           <div v-for="index in 4" :key="index" class="skeleton-card">
             <span class="skeleton-avatar" />
@@ -240,13 +240,13 @@ watch(
           class="feedback-state error"
         >
           <div class="state-icon"><MessageCircle :size="25" /></div>
-          <strong>{{ tabLabel }}加载失败</strong>
+          <strong>{{ tabLabel }}Loading failed</strong>
           <span>{{ current.error }}</span>
-          <button @click="reload">重试</button>
+          <button @click="reload">Retry</button>
         </div>
         <div v-else-if="!current.items.length" class="feedback-state">
           <div class="state-icon"><MessageCircle :size="26" /></div>
-          <strong>暂无{{ tabLabel }}</strong>
+          <strong>No {{ tabLabel }} yet</strong>
         </div>
         <template v-else>
           <div
@@ -264,16 +264,16 @@ watch(
           </div>
           <footer class="feedback-footer">
             <div v-if="current.loadingMore" class="feedback-loading">
-              <LoaderCircle class="spin" :size="17" />加载中
+              <LoaderCircle class="spin" :size="17" />Loading
             </div>
             <button
               v-else-if="current.error"
               class="footer-retry"
               @click="loadMore"
             >
-              加载失败，点击重试
+              Loading failed, tap to retry
             </button>
-            <span v-else-if="!current.hasMore">没有更多了</span>
+            <span v-else-if="!current.hasMore">No more results</span>
           </footer>
         </template>
       </section>
@@ -281,7 +281,7 @@ watch(
 
     <div v-else class="feedback-state missing">
       <div class="state-icon"><MessageCircle :size="26" /></div>
-      <strong>未找到远程作品</strong>
+      <strong>Remote book not found</strong>
     </div>
 
     <BookCommentDetail

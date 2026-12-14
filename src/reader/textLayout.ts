@@ -34,7 +34,7 @@ export function measureContext(): CanvasRenderingContext2D {
   if (!sharedContext) {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("无法创建用于文本测量的 Canvas 上下文");
+    if (!ctx) throw new Error("Failed to create a Canvas context for text measurement");
     sharedContext = ctx;
   }
   return sharedContext;

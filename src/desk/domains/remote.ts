@@ -41,9 +41,9 @@ function isSameRemoteWork(candidate: Novel, source: Novel) {
   }
   return (
     !source.authorName ||
-    source.authorName === "未知作者" ||
+    source.authorName === "Unknown author" ||
     !candidate.authorName ||
-    candidate.authorName === "未知作者" ||
+    candidate.authorName === "Unknown author" ||
     candidate.authorName === source.authorName
   );
 }
@@ -141,7 +141,7 @@ export function createRemoteDesk({
         remoteFavoriteKeys.value = keys;
       } catch (error) {
         // 读取失败时保留上一次结果：清空会把已收藏误显示为未收藏。
-        console.error("[SF Novel Flow] 读取书架失败", error);
+        console.error("[SF Novel Flow] Failed to read bookshelf", error);
       }
     })();
     const pending = request.finally(() => {
@@ -168,12 +168,12 @@ export function createRemoteDesk({
       // 写操作实时生效；强制回读后按钮与书架页同时切到最终状态。
       await loadRemoteFavorites(true);
       void refreshBookshelf();
-      notify(favorited ? "已取消收藏" : "已收藏");
+      notify(favorited ? "Favorite removed" : "Favorited");
     } catch (error) {
       // 失败时同样回读，避免把过期状态一直留在界面上。
       void loadRemoteFavorites(true);
       notify(
-        nativeErrorMessage(error, favorited ? "取消收藏失败" : "收藏失败"),
+        nativeErrorMessage(error, favorited ? "Failed to remove favorite" : "Failed to favorite"),
         "error",
       );
     } finally {
@@ -335,7 +335,7 @@ export function createRemoteDesk({
       }
     } catch (error) {
       if (request === bookRequest)
-        notify(nativeErrorMessage(error, "读取作品详情失败"), "error");
+        notify(nativeErrorMessage(error, "Failed to read book details"), "error");
     } finally {
       if (request === bookRequest) remoteBookLoading.value = false;
     }

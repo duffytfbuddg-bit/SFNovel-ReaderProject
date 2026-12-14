@@ -6,6 +6,7 @@ import {
   CircleUserRound,
   Compass,
   LibraryBig,
+  RefreshCw,
   Settings2,
   Sparkles,
 } from "@lucide/vue";
@@ -27,6 +28,10 @@ const emit = defineEmits<{
 }>();
 const avatarFailed = ref(false);
 
+function reloadPage() {
+  window.location.reload();
+}
+
 watch(
   () => props.profile?.avatar,
   () => {
@@ -46,35 +51,42 @@ watch(
         :class="{ active: active === 'discover' }"
         @click="emit('navigate', 'discover')"
       >
-        <Compass :size="19" />发现小说
+        <Compass :size="19" />Discover novels
       </button>
       <button
         :class="{ active: active === 'bookshelf' }"
         @click="emit('navigate', 'bookshelf')"
       >
-        <BookMarked :size="19" />我的书架
+        <BookMarked :size="19" />My bookshelf
         <span v-if="bookshelfCount" class="count">{{ bookshelfCount }}</span>
       </button>
       <button
         :class="{ active: active === 'library' }"
         @click="emit('navigate', 'library')"
       >
-        <LibraryBig :size="19" />本地书库
+        <LibraryBig :size="19" />Local library
         <span v-if="libraryCount" class="count">{{ libraryCount }}</span>
       </button>
     </nav>
     <div class="sidebar-bottom">
       <div class="mini-card">
         <Sparkles :size="17" /><span
-          >本地优先<br /><small>数据仅保存在此设备</small></span
+          >Local first<br /><small>Data is saved only on this device</small></span
         >
       </div>
       <button
         class="settings-button"
-        title="设置"
+        title="Refresh page"
+        @click="reloadPage"
+      >
+        <RefreshCw :size="20" /><span>Refresh page</span>
+      </button>
+      <button
+        class="settings-button"
+        title="Settings"
         @click="emit('settings')"
       >
-        <Settings2 :size="20" /><span>应用设置</span>
+        <Settings2 :size="20" /><span>App settings</span>
       </button>
       <button class="account-button" @click="emit('account')">
         <span
@@ -83,13 +95,13 @@ watch(
         >
           <img
             :src="profile.avatar"
-            :alt="`${profile.nickName} 的头像`"
+            :alt="`${profile.nickName} avatar`"
             @error="avatarFailed = true"
           />
         </span>
         <CircleUserRound v-else :size="20" /><span>{{
           profile?.nickName ||
-          (auth.authenticated ? "已登录 SF 账号" : "登录 SF 账号")
+          (auth.authenticated ? "Signed in to SF account" : "Sign in to SF account")
         }}</span
         ><ChevronRight :size="16" />
       </button>

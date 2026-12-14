@@ -253,9 +253,9 @@ const onlineNeedsAuth = computed(
 );
 const readerStatusTitle = computed(() => {
   if (chapterLoading.value || onlineLoading.value)
-    return online.value ? "正在读取在线章节" : "正在打开章节";
-  if (onlineError.value) return "加载失败";
-  return "从目录选择一章开始阅读";
+    return online.value ? "Loading online chapter" : "Opening chapter";
+  if (onlineError.value) return "Loading failed";
+  return "Pick a chapter from the contents to start reading";
 });
 
 function chapterImageSource(relativePath: string) {
@@ -618,9 +618,9 @@ function toggleReaderPanel(panel: ReaderPanel) {
 
 /** 底部控制栏的三个入口；顺序与漫画阅读器一致，避免两页位置漂移。 */
 const readerActions = computed<ReaderAction[]>(() => [
-  { key: "directory", label: "目录" },
-  { key: "font", label: "字体", active: activePanel.value === "font" },
-  { key: "mode", label: "阅读方式", active: activePanel.value === "mode" },
+  { key: "directory", label: "Contents" },
+  { key: "font", label: "Font", active: activePanel.value === "font" },
+  { key: "mode", label: "Reading mode", active: activePanel.value === "mode" },
 ]);
 
 function handleReaderAction(key: string) {
@@ -776,8 +776,8 @@ onBeforeUnmount(() => {
     @click="handleReaderClick"
     @scroll.passive="updateScrollProgress"
   >
-    <nav class="reader-translation-toolbar" aria-label="正文翻译显示" @click.stop>
-      <span class="reader-translation-label">文本</span>
+    <nav class="reader-translation-toolbar" aria-label="Chapter text translation" @click.stop>
+      <span class="reader-translation-label">Text</span>
       <div class="reader-translation-options">
         <button
           v-for="option in translationOptions"
@@ -790,7 +790,7 @@ onBeforeUnmount(() => {
           {{ option.label }}
         </button>
       </div>
-      <span v-if="translationLoading" class="reader-translation-status">翻译中…</span>
+      <span v-if="translationLoading" class="reader-translation-status">Translating…</span>
       <span v-else-if="translationError" class="reader-translation-status error">{{ translationError }}</span>
     </nav>
     <div v-if="onlineError" class="reader-error-banner" @click.stop>
@@ -800,9 +800,9 @@ onBeforeUnmount(() => {
         type="button"
         @click="auth.openCredentials()"
       >
-        连接登录
+        Connect login
       </button>
-      <button type="button" @click="retryOnlineLoad">重试</button>
+      <button type="button" @click="retryOnlineLoad">Retry</button>
     </div>
 
     <main
@@ -836,8 +836,8 @@ onBeforeUnmount(() => {
         >
           <button
             class="page-flip-back"
-            title="返回书籍详情"
-            aria-label="返回书籍详情"
+            title="Back to book details"
+            aria-label="Back to book details"
             @click="goBack"
           >
             <ChevronLeft :size="26" />
@@ -847,7 +847,7 @@ onBeforeUnmount(() => {
         <div
           v-show="!controlsVisible"
           class="page-flip-chrome page-flip-bottom-meta"
-          aria-label="书名和页数"
+          aria-label="Book title and page number"
         >
           <span>{{ bookName }}</span>
           <span>{{ pageIndex + 1 }} / {{ Math.max(pageCount, 1) }}</span>
@@ -870,15 +870,15 @@ onBeforeUnmount(() => {
             v-if="activePanel === 'font'"
             key="font"
             class="reader-panel"
-            aria-label="字体设置"
+            aria-label="Font settings"
           >
             <div class="reader-setting-row">
-              <span class="reader-setting-label">字号</span>
+              <span class="reader-setting-label">Font size</span>
               <div class="reader-stepper">
                 <button
                   type="button"
-                  title="减小字号"
-                  aria-label="减小字号"
+                  title="Decrease font size"
+                  aria-label="Decrease font size"
                   :disabled="fontSize <= MIN_FONT_SIZE"
                   @click="changeFontSize(-1)"
                 >
@@ -887,8 +887,8 @@ onBeforeUnmount(() => {
                 <span class="reader-stepper-value">{{ fontSize }}</span>
                 <button
                   type="button"
-                  title="增大字号"
-                  aria-label="增大字号"
+                  title="Increase font size"
+                  aria-label="Increase font size"
                   :disabled="fontSize >= MAX_FONT_SIZE"
                   @click="changeFontSize(1)"
                 >
@@ -897,7 +897,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div class="reader-setting-row">
-              <span class="reader-setting-label">行距</span>
+              <span class="reader-setting-label">Line spacing</span>
               <div class="reader-segment">
                 <button
                   v-for="option in lineHeightOptions"
@@ -916,7 +916,7 @@ onBeforeUnmount(() => {
             v-else-if="activePanel === 'mode'"
             key="mode"
             class="reader-panel"
-            aria-label="阅读方式设置"
+            aria-label="Reading mode settings"
           >
             <div class="reader-mode-options">
               <button
@@ -925,7 +925,7 @@ onBeforeUnmount(() => {
                 :aria-pressed="displayMode === 'vertical'"
                 @click="setDisplayMode('vertical')"
               >
-                <ScrollText :size="18" /><span>滚动</span>
+                <ScrollText :size="18" /><span>Scroll</span>
               </button>
               <button
                 type="button"
@@ -933,7 +933,7 @@ onBeforeUnmount(() => {
                 :aria-pressed="displayMode === 'paged'"
                 @click="setDisplayMode('paged')"
               >
-                <Columns2 :size="18" /><span>翻页</span>
+                <Columns2 :size="18" /><span>Page flip</span>
               </button>
             </div>
           </section>
@@ -941,8 +941,8 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="reader-turn-button"
-              title="上一章或上一页"
-              aria-label="上一章或上一页"
+              title="Previous chapter or page"
+              aria-label="Previous chapter or page"
               :disabled="!canGoPrevious"
               @click="previous"
             >
@@ -952,7 +952,7 @@ onBeforeUnmount(() => {
               <div
                 class="reader-progress-track"
                 role="progressbar"
-                aria-label="本章阅读进度"
+                aria-label="Chapter reading progress"
                 aria-valuemin="0"
                 aria-valuemax="100"
                 :aria-valuenow="progressPercent"
@@ -963,8 +963,8 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="reader-turn-button"
-              title="下一章或下一页"
-              aria-label="下一章或下一页"
+              title="Next chapter or page"
+              aria-label="Next chapter or page"
               :disabled="!canGoNext"
               @click="next"
             >
@@ -987,11 +987,11 @@ onBeforeUnmount(() => {
     <button
       class="reader-state-back"
       type="button"
-      title="返回书籍详情"
-      aria-label="返回书籍详情"
+      title="Back to book details"
+      aria-label="Back to book details"
       @click="goBack"
     >
-      <ChevronLeft :size="19" /><span>返回</span>
+      <ChevronLeft :size="19" /><span>Back</span>
     </button>
     <LoaderCircle
       v-if="chapterLoading || onlineLoading"
@@ -1001,21 +1001,21 @@ onBeforeUnmount(() => {
     <ListTree v-else :size="30" />
     <strong>{{ readerStatusTitle }}</strong>
     <span v-if="onlineError">{{ onlineError }}</span>
-    <span v-else-if="onlineLoading">VIP 正文可能需要识别，请稍候</span>
+    <span v-else-if="onlineLoading">VIP text may need recognition. Please wait.</span>
     <div class="reader-state-actions">
       <button
         v-if="onlineNeedsAuth"
         type="button"
         @click="auth.openCredentials()"
       >
-        连接登录
+        Connect login
       </button>
       <button
         v-if="online && !onlineLoading"
         type="button"
         @click="retryOnlineLoad"
       >
-        重试
+        Retry
       </button>
     </div>
   </section>
@@ -1023,18 +1023,18 @@ onBeforeUnmount(() => {
   <DrawerShell
     :open="directoryOpen"
     align="start"
-    title="章节目录"
+    title="Chapter list"
     :subtitle="bookName"
     :body-ref="setDirectoryBody"
     @close="directoryOpen = false"
     @scroll="handleDirectoryScroll"
   >
     <div v-if="reading.directoryLoading.value" class="drawer-state">
-      <LoaderCircle class="spin" :size="24" />正在读取目录
+      <LoaderCircle class="spin" :size="24" />Loading contents
     </div>
     <div v-else-if="reading.directoryError.value" class="drawer-state error">
       <span>{{ reading.directoryError.value }}</span>
-      <button type="button" @click="retryOnlineLoad">重试</button>
+      <button type="button" @click="retryOnlineLoad">Retry</button>
     </div>
     <template v-else-if="directoryRows.length">
       <div
@@ -1061,7 +1061,7 @@ onBeforeUnmount(() => {
               ><LockKeyholeOpen
                 v-if="row.isUnlocked === true"
                 :size="12"
-                aria-label="已解锁"
+                aria-label="Unlocked"
               />VIP</small
             >
             <MapPin
@@ -1078,7 +1078,7 @@ onBeforeUnmount(() => {
         aria-hidden="true"
       ></div>
     </template>
-    <div v-else class="drawer-state">暂无目录内容</div>
+    <div v-else class="drawer-state">No contents yet</div>
   </DrawerShell>
 </template>
 

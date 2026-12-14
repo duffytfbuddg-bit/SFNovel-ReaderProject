@@ -91,7 +91,7 @@ async function loadHome(typeId?: number) {
     }
   } catch (error) {
     if (request === homeRequest)
-      homeError.value = nativeErrorMessage(error, "首页内容加载失败");
+      homeError.value = nativeErrorMessage(error, "Failed to load home content");
   } finally {
     if (request === homeRequest) homeLoading.value = false;
   }
@@ -264,7 +264,7 @@ function onHeroClickCapture(event: MouseEvent) {
 }
 
 function conciseDescription(value?: string) {
-  return value?.replace(/\s+/g, " ").trim() || "暂无简介";
+  return value?.replace(/\s+/g, " ").trim() || "No synopsis yet";
 }
 
 async function updateHeroTint(cover?: string) {
@@ -305,8 +305,8 @@ function restartCarousel() {
 
 function formatMetric(value?: number) {
   if (typeof value !== "number" || !Number.isFinite(value)) return "";
-  if (value >= 100_000_000) return `${trimMetric(value / 100_000_000)}亿`;
-  if (value >= 10_000) return `${trimMetric(value / 10_000)}万`;
+  if (value >= 100_000_000) return `${trimMetric(value / 100_000_000)}M`;
+  if (value >= 10_000) return `${trimMetric(value / 10_000)}K`;
   return Math.round(value).toLocaleString("zh-CN");
 }
 
@@ -330,7 +330,7 @@ onBeforeUnmount(() => {
         <template v-if="!search.searched.value">
           <section v-if="homeLoading && !home" class="hero home-loading">
             <LoaderCircle class="spin" :size="24" />
-            <span>正在载入推荐</span>
+            <span>Loading recommendations</span>
           </section>
 
           <section
@@ -339,8 +339,8 @@ onBeforeUnmount(() => {
             :class="{ dragging: dragLocked }"
             :style="{ '--hero-tint': heroTint }"
             role="region"
-            aria-roledescription="轮播图"
-            aria-label="本周热门"
+            aria-roledescription="Carousel"
+            aria-label="Popular this week"
             @mouseenter="carouselPaused = true"
             @mouseleave="carouselPaused = false"
             @focusin="carouselPaused = true"
@@ -364,7 +364,7 @@ onBeforeUnmount(() => {
                   v-if="entry.novel.novelCover"
                   class="hero-art"
                   :src="entry.novel.novelCover"
-                  :alt="`${entry.novel.novelName} 封面`"
+                  :alt="`${entry.novel.novelName} cover`"
                   draggable="false"
                 />
                 <BookOpen v-else class="hero-art-placeholder" :size="40" />
@@ -372,14 +372,14 @@ onBeforeUnmount(() => {
                   class="hero-inner"
                   role="link"
                   :tabindex="index === virtualIndex ? 0 : -1"
-                  :aria-label="`查看 ${entry.novel.novelName}`"
+                  :aria-label="`View ${entry.novel.novelName}`"
                   @click="openNovel(entry.novel)"
                   @keydown.enter="openNovel(entry.novel)"
                 >
                   <div class="hero-copy">
                     <h1>{{ entry.novel.novelName }}</h1>
                     <p class="hero-author">
-                      著 / {{ entry.novel.authorName || "未知作者" }}
+                      by {{ entry.novel.authorName || "Unknown author" }}
                     </p>
                   </div>
                   <div class="hero-description">
@@ -396,7 +396,7 @@ onBeforeUnmount(() => {
                         }}</span
                       >
                       <span>{{
-                        entry.novel.isFinish ? "已完结" : "连载中"
+                        entry.novel.isFinish ? "Completed" : "Ongoing"
                       }}</span>
                     </div>
                   </div>
@@ -407,19 +407,19 @@ onBeforeUnmount(() => {
               <button
                 class="hero-arrow"
                 type="button"
-                aria-label="上一部热门作品"
+                aria-label="Previous popular book"
                 @click="previousSlide"
               >
                 <ChevronLeft :size="16" />
               </button>
-              <div class="hero-dots" role="tablist" aria-label="热门作品">
+              <div class="hero-dots" role="tablist" aria-label="Popular books">
                 <button
                   v-for="(novel, index) in heroSlides"
                   :key="novel.novelId"
                   type="button"
                   role="tab"
                   :class="{ active: index === activeSlideIndex }"
-                  :aria-label="`查看第 ${index + 1} 部热门作品`"
+                  :aria-label="`View popular book ${index + 1}`"
                   :aria-selected="index === activeSlideIndex"
                   @click="showSlide(index)"
                 />
@@ -427,7 +427,7 @@ onBeforeUnmount(() => {
               <button
                 class="hero-arrow"
                 type="button"
-                aria-label="下一部热门作品"
+                aria-label="Next popular book"
                 @click="nextSlide"
               >
                 <ChevronRight :size="16" />
@@ -439,7 +439,7 @@ onBeforeUnmount(() => {
             <BookOpen :size="28" />
             <p>{{ homeError }}</p>
             <button @click="loadHome(activeCategory)">
-              <RotateCw :size="15" />重新加载
+              <RotateCw :size="15" />Reload
             </button>
           </section>
 
@@ -448,8 +448,8 @@ onBeforeUnmount(() => {
             <input
               :value="search.query.value"
               autocomplete="off"
-              placeholder="搜索书名、作者或关键词"
-              aria-label="搜索作品"
+              placeholder="Search by title, author, or keyword"
+              aria-label="Search works"
               @input="
                 search.query.value = ($event.target as HTMLInputElement).value
               "
@@ -463,19 +463,19 @@ onBeforeUnmount(() => {
                 v-if="search.loading.value"
                 class="spin"
                 :size="17"
-              /><span>{{ search.loading.value ? "搜索中" : "搜索" }}</span>
+              /><span>{{ search.loading.value ? "Searching" : "Search" }}</span>
             </button>
           </form>
 
           <template v-if="home">
-            <section class="category-strip" aria-label="作品分类">
+            <section class="category-strip" aria-label="Categories">
               <div class="category-list">
                 <button
                   :class="{ active: activeCategory == null }"
                   :disabled="homeLoading"
                   @click="selectCategory()"
                 >
-                  全部
+                  All
                 </button>
                 <button
                   v-for="category in categories"
@@ -491,13 +491,13 @@ onBeforeUnmount(() => {
                 v-if="homeLoading"
                 class="spin category-loading"
                 :size="17"
-                aria-label="正在刷新"
+                aria-label="Refreshing"
               />
             </section>
 
             <section v-if="ranking.length" class="feed-section">
               <header class="feed-heading">
-                <h2>本周热门</h2>
+                <h2>Popular this week</h2>
               </header>
               <div class="ranking-grid">
                 <button
@@ -510,7 +510,7 @@ onBeforeUnmount(() => {
                     <img
                       v-if="novel.novelCover"
                       :src="novel.novelCover"
-                      :alt="`${novel.novelName} 封面`"
+                      :alt="`${novel.novelName} cover`"
                     />
                     <BookOpen v-else :size="34" />
                     <span class="rank-index" :class="{ leading: index < 3 }">{{
@@ -540,7 +540,7 @@ onBeforeUnmount(() => {
 
             <section v-if="recent.length" class="feed-section recent-section">
               <header class="feed-heading">
-                <h2>最近更新</h2>
+                <h2>Latest update</h2>
               </header>
               <div class="recent-grid">
                 <button
@@ -553,7 +553,7 @@ onBeforeUnmount(() => {
                     <img
                       v-if="novel.novelCover"
                       :src="novel.novelCover"
-                      :alt="`${novel.novelName} 封面`"
+                      :alt="`${novel.novelName} cover`"
                     />
                     <BookOpen v-else :size="26" />
                   </span>
@@ -561,7 +561,7 @@ onBeforeUnmount(() => {
                     <strong>{{ novel.novelName }}</strong>
                     <span class="recent-author">{{ novel.authorName }}</span>
                     <span class="recent-description">{{
-                      novel.description || "暂无简介"
+                      novel.description || "No synopsis yet"
                     }}</span>
                     <span class="recent-footer">
                       <template v-if="novel.tags?.length">
@@ -574,7 +574,7 @@ onBeforeUnmount(() => {
                       </template>
                       <template v-else>
                         <span v-if="novel.latestChapterTitle"
-                          >更新至 {{ novel.latestChapterTitle }}</span
+                          >Updated: {{ novel.latestChapterTitle }}</span
                         >
                         <time v-else>{{
                           formatMonthDay(novel.lastUpdateTime)
@@ -597,8 +597,8 @@ onBeforeUnmount(() => {
             <input
               :value="search.query.value"
               autocomplete="off"
-              placeholder="搜索书名、作者或关键词"
-              aria-label="搜索作品"
+              placeholder="Search by title, author, or keyword"
+              aria-label="Search works"
               @input="
                 search.query.value = ($event.target as HTMLInputElement).value
               "
@@ -612,7 +612,7 @@ onBeforeUnmount(() => {
                 v-if="search.loading.value"
                 class="spin"
                 :size="17"
-              /><span>{{ search.loading.value ? "搜索中" : "搜索" }}</span>
+              /><span>{{ search.loading.value ? "Searching" : "Search" }}</span>
             </button>
           </form>
 
@@ -621,22 +621,22 @@ onBeforeUnmount(() => {
               <h2>
                 {{
                   search.loading.value
-                    ? "正在搜索"
-                    : `找到 ${search.results.value.length} 个作品`
+                    ? "Searching"
+                    : `Found ${search.results.value.length} works`
                 }}
               </h2>
               <button class="clear-search" @click="search.clearSearch">
-                返回首页
+                Back to home
               </button>
             </header>
 
             <div v-if="search.loading.value" class="empty-state">
               <LoaderCircle class="spin" :size="26" />
-              <p>正在查找作品</p>
+              <p>Searching works</p>
             </div>
             <div v-else-if="!search.results.value.length" class="empty-state">
               <BookOpen :size="28" />
-              <p>没有找到匹配的作品</p>
+              <p>No matching works found</p>
             </div>
             <div v-else class="novel-grid">
               <NovelCard

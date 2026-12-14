@@ -97,10 +97,10 @@ function jumpToPage(event: Event) {
           <h2>
             {{
               bookshelf.bookshelfLoading.value
-                ? "正在同步书架"
+                ? "Syncing bookshelf"
                 : normalizedQuery
-                  ? `找到 ${searchResults.length} 本收藏`
-                  : `共 ${bookshelf.bookshelf.value.length} 本收藏`
+                  ? `Found ${searchResults.length} favorites`
+                  : `${bookshelf.bookshelf.value.length} favorites in total`
             }}
           </h2>
         </div>
@@ -108,8 +108,8 @@ function jumpToPage(event: Event) {
           <button
             class="icon-button"
             :class="{ active: searchOpen || normalizedQuery }"
-            title="搜索书架"
-            aria-label="搜索书架"
+            title="Search bookshelf"
+            aria-label="Search bookshelf"
             aria-controls="bookshelf-search"
             :aria-expanded="searchOpen"
             @click="toggleSearch"
@@ -118,7 +118,7 @@ function jumpToPage(event: Event) {
           </button>
           <button
             class="icon-button"
-            title="刷新书架"
+            title="Refresh bookshelf"
             :disabled="bookshelf.bookshelfLoading.value"
             @click="bookshelf.refreshBookshelf()"
           >
@@ -140,15 +140,15 @@ function jumpToPage(event: Event) {
               ref="searchInput"
               v-model="shelfQuery"
               autocomplete="off"
-              placeholder="搜索书名或作者"
-              aria-label="搜索书架中的书籍"
+              placeholder="Search by title or author"
+              aria-label="Search books in this bookshelf"
             />
             <button
               class="clear-search"
               :class="{ visible: shelfQuery }"
               type="button"
-              title="清除搜索"
-              aria-label="清除搜索"
+              title="Clear search"
+              aria-label="Clear search"
               :disabled="!shelfQuery"
               @click="clearSearch"
             >
@@ -162,10 +162,10 @@ function jumpToPage(event: Event) {
         class="empty-state"
       >
         <LoaderCircle class="spin" :size="28" />
-        <p>正在读取书架</p>
+        <p>Loading bookshelf</p>
       </div>
       <template v-else-if="bookshelf.bookshelf.value.length">
-        <div class="bookshelf-toolbar" aria-label="书架分类">
+        <div class="bookshelf-toolbar" aria-label="Bookshelf categories">
           <button
             v-for="category in bookshelf.bookshelfCategories.value"
             :key="category"
@@ -179,7 +179,7 @@ function jumpToPage(event: Event) {
         <div v-if="visibleBookshelf.length" class="novel-grid shelf-grid">
           <NovelCard
             v-for="novel in visibleBookshelf"
-            :key="`${novel.novelId}-${novel.mediaId || ''}-${novel.bookshelfName || '默认书架'}-${novel.bookshelfType || 'novel'}`"
+            :key="`${novel.novelId}-${novel.mediaId || ''}-${novel.bookshelfName || 'Default shelf'}-${novel.bookshelfType || 'novel'}`"
             :novel="novel"
             :format-date="formatMonthDay"
             @select="picker.openChapterPicker"
@@ -192,24 +192,24 @@ function jumpToPage(event: Event) {
           <p>
             {{
               normalizedQuery
-                ? "没有找到匹配的书籍"
-                : "该分类中还没有可显示的小说"
+                ? "No matching books found"
+                : "No novels to show in this category yet"
             }}
           </p>
         </div>
         <nav
           v-if="!normalizedQuery && bookshelf.bookshelfTotalPages.value > 1"
           class="pagination"
-          aria-label="书架分页"
+          aria-label="Bookshelf pages"
         >
           <button
             class="icon-button"
-            title="上一页"
+            title="Previous page"
             :disabled="bookshelf.bookshelfPage.value === 1"
             @click="bookshelf.setBookshelfPage(bookshelf.bookshelfPage.value - 1)"
           >
             <ChevronLeft :size="18" /></button
-          ><span class="page-status">第</span
+          ><span class="page-status">Page</span
           ><input
             class="page-jump"
             type="number"
@@ -218,15 +218,15 @@ function jumpToPage(event: Event) {
             min="1"
             :max="bookshelf.bookshelfTotalPages.value"
             step="1"
-            aria-label="输入页码跳转"
-            title="输入页码后按回车或移开焦点跳转"
+            aria-label="Jump to page"
+            title="Press Enter or leave the field to jump to a page"
             @change="jumpToPage"
             @keydown.enter.prevent="jumpToPage"
           /><span class="page-status"
-            >/ {{ bookshelf.bookshelfTotalPages.value }} 页</span
+            >/ {{ bookshelf.bookshelfTotalPages.value }}</span
           ><button
             class="icon-button"
-            title="下一页"
+            title="Next page"
             :disabled="
               bookshelf.bookshelfPage.value === bookshelf.bookshelfTotalPages.value
             "
@@ -238,7 +238,7 @@ function jumpToPage(event: Event) {
       </template>
       <div v-else class="empty-state tall">
         <BookMarked :size="32" />
-        <p>书架中还没有可显示的作品</p>
+        <p>No books to show in this bookshelf yet</p>
       </div>
     </main>
   </PageFrame>

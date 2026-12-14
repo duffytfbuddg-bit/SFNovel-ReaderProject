@@ -98,7 +98,7 @@ export function useBookDiscussions(
       if (request === requests[tab])
         state.error = nativeErrorMessage(
           error,
-          tab === "reviews" ? "书评加载失败" : "评论加载失败",
+          tab === "reviews" ? "Failed to load book reviews" : "Failed to load comments",
         );
     } finally {
       if (request === requests[tab]) {

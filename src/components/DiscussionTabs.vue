@@ -6,7 +6,7 @@ defineEmits<{ "update:modelValue": [tab: DiscussionTab] }>();
 </script>
 
 <template>
-  <nav class="discussion-tabs" role="tablist" aria-label="评论类型">
+  <nav class="discussion-tabs" role="tablist" aria-label="Comment type">
     <button
       type="button"
       role="tab"
@@ -14,7 +14,7 @@ defineEmits<{ "update:modelValue": [tab: DiscussionTab] }>();
       :class="{ active: modelValue === 'comments' }"
       @click="$emit('update:modelValue', 'comments')"
     >
-      评论
+      Comments
     </button>
     <button
       type="button"
@@ -23,7 +23,7 @@ defineEmits<{ "update:modelValue": [tab: DiscussionTab] }>();
       :class="{ active: modelValue === 'reviews' }"
       @click="$emit('update:modelValue', 'reviews')"
     >
-      书评
+      Book reviews
     </button>
   </nav>
 </template>

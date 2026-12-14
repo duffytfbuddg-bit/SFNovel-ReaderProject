@@ -39,8 +39,8 @@ const emit = defineEmits<{ back: []; action: [key: string] }>();
       <button
         class="reader-icon-button"
         type="button"
-        title="返回书籍详情"
-        aria-label="返回书籍详情"
+        title="Back to book details"
+        aria-label="Back to book details"
         @click="emit('back')"
       >
         <ChevronLeft :size="21" />
@@ -55,7 +55,7 @@ const emit = defineEmits<{ back: []; action: [key: string] }>();
   <Transition name="reader-dock">
     <footer v-show="visible" class="reader-dock" @click.stop>
       <slot name="panel" />
-      <nav class="reader-control-bar" aria-label="阅读设置">
+      <nav class="reader-control-bar" aria-label="Reading settings">
         <button
           v-for="action in actions"
           :key="action.key"

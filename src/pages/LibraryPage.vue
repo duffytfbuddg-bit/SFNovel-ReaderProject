@@ -44,8 +44,8 @@ async function openDiscover() {
           <h2>
             {{
               library.books.value.length
-                ? `共 ${library.books.value.length} 本本地作品`
-                : "本地书库"
+                ? `${library.books.value.length} local books in total`
+                : "Local library"
             }}
           </h2>
         </div>
@@ -53,24 +53,24 @@ async function openDiscover() {
           <button
             class="open-download-button"
             :disabled="library.openingDownloadDirectory.value"
-            aria-label="打开下载目录"
-            title="打开下载目录"
+            aria-label="Open download folder"
+            title="Open download folder"
             @click="library.openDownloadDirectory"
           >
             <FolderOpen :size="17" /><span>{{
-              library.openingDownloadDirectory.value ? "正在打开" : "打开下载目录"
+              library.openingDownloadDirectory.value ? "Opening" : "Open download folder"
             }}</span>
           </button>
           <button
             class="manage-button"
             :class="{ active: library.libraryManaging.value }"
             :disabled="!library.books.value.length"
-            :aria-label="library.libraryManaging.value ? '完成管理' : '管理本地作品'"
-            :title="library.libraryManaging.value ? '完成管理' : '管理本地作品'"
+            :aria-label="library.libraryManaging.value ? 'Done' : 'Manage local books'"
+            :title="library.libraryManaging.value ? 'Done' : 'Manage local books'"
             @click="library.libraryManaging.value = !library.libraryManaging.value"
           >
             <Settings2 :size="17" /><span>{{
-              library.libraryManaging.value ? "完成管理" : "管理"
+              library.libraryManaging.value ? "Done" : "Manage"
             }}</span>
           </button>
         </div>
@@ -80,8 +80,8 @@ async function openDiscover() {
         class="library-downloads glass"
       >
         <div class="library-downloads-head">
-          <strong>下载进度</strong
-          ><span>{{ jobs.libraryJobs.value.length }} 个任务</span>
+          <strong>Download progress</strong
+          ><span>{{ jobs.libraryJobs.value.length }} jobs</span>
         </div>
         <article
           v-for="job in jobs.libraryJobs.value"
@@ -98,17 +98,17 @@ async function openDiscover() {
           <button
             v-if="job.status === 'paused'"
             class="text-button"
-            title="继续下载"
+            title="Resume download"
             @click="jobs.resumeJob(job)"
           >
-            <Play :size="14" />继续下载</button
+            <Play :size="14" />Resume download</button
           ><button
             v-else-if="job.status === 'downloading' || job.status === 'queued'"
             class="text-button"
-            title="暂停下载"
+            title="Pause download"
             @click="jobs.pauseJob(job)"
           >
-            <Pause :size="14" />暂停
+            <Pause :size="14" />Pause
           </button>
         </article>
       </section>
@@ -131,15 +131,15 @@ async function openDiscover() {
             ><img
               v-if="book.cover"
               :src="book.cover"
-              :alt="`${book.name} 封面`" /><BookOpen v-else :size="34"
+              :alt="`${book.name} cover`" /><BookOpen v-else :size="34"
           /></span>
           <button
             v-if="library.libraryManaging.value"
             class="delete-badge"
-            title="删除本地内容"
+            title="Delete local content"
             @click.stop="library.deleteBook(book)"
           >
-            <Trash2 :size="15" /><span>删除</span>
+            <Trash2 :size="15" /><span>Delete</span>
           </button>
           <div class="library-info">
             <div>
@@ -148,26 +148,26 @@ async function openDiscover() {
                 book.author
               }}</small
               ><small class="library-updated"
-                >最近写入 {{ formatMonthDay(book.updatedAt) }}</small
+                >Last written {{ formatMonthDay(book.updatedAt) }}</small
               >
             </div>
-            <div class="format-icons" aria-label="已下载格式">
+            <div class="format-icons" aria-label="Downloaded format">
               <span
                 v-if="book.formats.text"
                 class="format-text"
-                title="已下载文字小说"
+                title="Downloaded novel"
                 ><FileText :size="15"
               /></span>
               <span
                 v-if="book.formats.audio"
                 class="format-audio"
-                title="已下载有声内容"
+                title="Downloaded audiobook"
                 ><Headphones :size="15"
               /></span>
               <span
                 v-if="book.formats.comic"
                 class="format-comic"
-                title="已下载漫画"
+                title="Downloaded comic"
                 ><BookOpen :size="15"
               /></span>
             </div>
@@ -176,9 +176,9 @@ async function openDiscover() {
       </section>
       <div v-else class="empty-state tall">
         <LibraryBig :size="32" />
-        <p>书库还是空的</p>
+        <p>Library is empty</p>
         <button class="text-button" @click="openDiscover">
-          去搜索小说 <ChevronRight :size="16" />
+          Find novels <ChevronRight :size="16" />
         </button>
       </div>
     </main>

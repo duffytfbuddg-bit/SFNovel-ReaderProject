@@ -37,7 +37,7 @@ export function createLibraryDesk({ notify }: LibraryDeskOptions) {
       }));
     } catch (error) {
       // 空书库是成功返回空数组，走到这里说明目录不可读，必须让用户知道。
-      notify(nativeErrorMessage(error, "读取本地书库失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to read local library"), "error");
     }
   }
 
@@ -82,7 +82,7 @@ export function createLibraryDesk({ notify }: LibraryDeskOptions) {
     try {
       const granted = await invoke<boolean>("ensure_external_storage_access");
       if (!granted)
-        notify("请在系统设置中允许管理所有文件，然后返回本地书库");
+        notify("Allow file management in system settings, then return to the local library");
       return granted;
     } catch {
       // Browser previews do not expose the mobile command.
@@ -101,9 +101,9 @@ export function createLibraryDesk({ notify }: LibraryDeskOptions) {
     try {
       if (!(await ensureLibraryAssetAccess())) return;
       await invoke<void>("open_download_directory");
-      notify("已打开下载目录");
+      notify("Download folder opened");
     } catch (error) {
-      notify(nativeErrorMessage(error, "无法打开下载目录"), "error");
+      notify(nativeErrorMessage(error, "Failed to open download folder"), "error");
     } finally {
       openingDownloadDirectory.value = false;
     }
@@ -119,9 +119,9 @@ export function createLibraryDesk({ notify }: LibraryDeskOptions) {
     try {
       await invoke<void>("delete_local_book", { name: book.name });
       books.value = books.value.filter((item) => item.name !== book.name);
-      notify(`已删除《${book.name}》本地内容`);
+      notify(`Deleted local content: ${book.name}`);
     } catch (error) {
-      notify(nativeErrorMessage(error, "删除本地内容失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to delete local content"), "error");
     }
     confirmBook.value = undefined;
   }
@@ -152,7 +152,7 @@ export function createLibraryDesk({ notify }: LibraryDeskOptions) {
       localBook.value = bookDetail;
       return bookDetail;
     } catch (error) {
-      notify(nativeErrorMessage(error, "无法读取本地书籍详情"), "error");
+      notify(nativeErrorMessage(error, "Failed to read local book details"), "error");
       return undefined;
     }
   }
@@ -173,7 +173,7 @@ export function createLibraryDesk({ notify }: LibraryDeskOptions) {
       localComicChapter.value = chapter;
       return chapter;
     } catch (error) {
-      notify(nativeErrorMessage(error, "无法读取本地漫画章节"), "error");
+      notify(nativeErrorMessage(error, "Failed to read local comic chapter"), "error");
     }
   }
 
@@ -189,7 +189,7 @@ export function createLibraryDesk({ notify }: LibraryDeskOptions) {
       localChapter.value = chapter;
       return chapter;
     } catch (error) {
-      notify(nativeErrorMessage(error, "无法读取本地章节"), "error");
+      notify(nativeErrorMessage(error, "Failed to read local chapter"), "error");
     }
   }
 
@@ -212,7 +212,7 @@ export function createLibraryDesk({ notify }: LibraryDeskOptions) {
 
   function openLocalAudioPlayer(trackIndex = 0) {
     if (!localBook.value?.audioTracks.length) {
-      notify("本地没有可播放的有声章节");
+      notify("No playable audiobook chapters locally");
       return;
     }
     localAudioTrackIndex.value = Math.min(
@@ -239,12 +239,12 @@ export function createLibraryDesk({ notify }: LibraryDeskOptions) {
             : format === "markdown"
               ? "-Markdown"
               : format === "audio"
-                ? "-有声"
+                ? "-Audio"
                 : format === "comic"
-                  ? "-漫画"
+                  ? "-Comic"
                   : "";
       const selectedPath = await save({
-        title: "选择导出位置",
+        title: "Choose export location",
         defaultPath: `${book.name}${suffix}.${extension}`,
         filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
       });
@@ -258,9 +258,9 @@ export function createLibraryDesk({ notify }: LibraryDeskOptions) {
         "export_local_book",
         { name: book.name, format, outputPath },
       );
-      notify(`已导出到 ${result.href}`);
+      notify(`Exported to ${result.href}`);
     } catch (error) {
-      notify(nativeErrorMessage(error, "导出失败"), "error");
+      notify(nativeErrorMessage(error, "Export failed"), "error");
     } finally {
       exportingFormat.value = undefined;
     }

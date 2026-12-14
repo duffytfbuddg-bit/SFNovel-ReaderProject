@@ -99,10 +99,10 @@ const currentDirectoryCount = computed(() =>
 );
 const currentMediaLabel = computed(() =>
   selectedMedia.value === "audio"
-    ? "有声"
+    ? "Audio"
     : selectedMedia.value === "comic"
-      ? "漫画"
-      : "小说",
+      ? "Comic"
+      : "Novel",
 );
 type RemoteDirectoryChapter = {
   id: number;
@@ -298,11 +298,11 @@ const remoteStatusLabel = computed(() =>
   novel.value?.isFinish == null
     ? ""
     : novel.value.isFinish
-      ? "已完结"
-      : "连载中",
+      ? "Completed"
+      : "Ongoing",
 );
 const onlineActionLabel = computed(() =>
-  mode.value === "audio" ? "在线收听" : "在线阅读",
+  mode.value === "audio" ? "Listen online" : "Read online",
 );
 const bookFacts = computed(() => {
   const work = novel.value;
@@ -310,13 +310,13 @@ const bookFacts = computed(() => {
   const facts: Array<{ label: string; value: string }> = [];
   const updatedAt = work.latestChapterTime || work.lastUpdateTime;
   if (updatedAt)
-    facts.push({ label: "最近更新", value: formatSourceDate(updatedAt) });
+    facts.push({ label: "Latest update", value: formatSourceDate(updatedAt) });
   if (work.viewCount != null)
-    facts.push({ label: "热度", value: formatMetric(work.viewCount) });
+    facts.push({ label: "Heat", value: formatMetric(work.viewCount) });
   if (work.pointCount != null)
-    facts.push({ label: "人气", value: formatMetric(work.pointCount) });
+    facts.push({ label: "Popularity", value: formatMetric(work.pointCount) });
   if (work.favoriteCount != null)
-    facts.push({ label: "收藏", value: formatMetric(work.favoriteCount) });
+    facts.push({ label: "Favorite", value: formatMetric(work.favoriteCount) });
   return facts;
 });
 
@@ -349,17 +349,17 @@ function selectMedia(media: MediaType) {
 
 function mediaTitle(media: MediaType) {
   return media === "audio"
-    ? "有声小说"
+    ? "Audiobook"
     : media === "comic"
-      ? "漫画改编"
-      : "小说原著";
+      ? "Comic adaptation"
+      : "Original novel";
 }
 
 function mediaDescription(media: MediaType) {
   if (remoteMedia.value[media]) {
-    return media === selectedMedia.value ? "当前查看" : "可切换查看";
+    return media === selectedMedia.value ? "Currently viewing" : "Switch to view";
   }
-  return remoteMediaDetecting.value ? "正在探测" : "暂未发现";
+  return remoteMediaDetecting.value ? "Detecting" : "Not found yet";
 }
 
 async function ensureDirectory(force = false) {
@@ -394,7 +394,7 @@ async function openOfficialPage() {
   try {
     await openUrl(url);
   } catch (error) {
-    reportError(error, "打开官方页面失败");
+    reportError(error, "Failed to open official page");
   }
 }
 
@@ -420,7 +420,7 @@ watch(
 function groupChaptersByVolume(chapters: Chapter[]) {
   const groups = new Map<string, Chapter[]>();
   for (const chapter of chapters) {
-    const volume = chapter.volume?.trim() || "未分卷";
+    const volume = chapter.volume?.trim() || "No volumes";
     const entries = groups.get(volume) || [];
     entries.push(chapter);
     groups.set(volume, entries);
@@ -443,15 +443,15 @@ function groupChaptersByVolume(chapters: Chapter[]) {
       />
       <div class="hero-shade" />
       <header class="detail-navigation">
-        <button class="nav-circle" title="返回上一页" @click="goBack">
-          <ChevronLeft :size="22" /><span class="desktop-nav-label">返回</span>
+        <button class="nav-circle" title="Back to previous page" @click="goBack">
+          <ChevronLeft :size="22" /><span class="desktop-nav-label">Back</span>
         </button>
-        <span class="local-label"><LibraryBig :size="14" />远程作品</span>
+        <span class="local-label"><LibraryBig :size="14" />Remote book</span>
       </header>
       <div class="hero-copy">
         <h2>{{ novel.novelName }}</h2>
         <div class="hero-meta-row">
-          <span class="hero-author">{{ novel.authorName || "未知作者" }}</span
+          <span class="hero-author">{{ novel.authorName || "Unknown author" }}</span
           ><span
             v-if="novel.score != null"
             class="hero-score"
@@ -473,14 +473,14 @@ function groupChaptersByVolume(chapters: Chapter[]) {
           <img
             v-if="novel.novelCover"
             :src="novel.novelCover"
-            :alt="`${novel.novelName} 封面`"
+            :alt="`${novel.novelName} cover`"
           /><BookOpen v-else :size="54" />
         </div>
       </section>
       <section class="desktop-book-overview glass">
         <div class="desktop-book-copy">
           <h2>{{ novel.novelName }}</h2>
-          <p class="desktop-author">{{ novel.authorName || "未知作者" }}</p>
+          <p class="desktop-author">{{ novel.authorName || "Unknown author" }}</p>
           <div
             v-if="
               remoteStatusLabel ||
@@ -489,7 +489,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
               novel.tags?.length
             "
             class="desktop-tags"
-            aria-label="作品标签"
+            aria-label="Tags"
           >
             <span
               v-if="remoteStatusLabel"
@@ -506,7 +506,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
             :disabled="!novel.description"
             @click="descriptionModalOpen = true"
           >
-            <span>{{ novel.description || "暂无简介" }}</span>
+            <span>{{ novel.description || "No synopsis yet" }}</span>
           </button>
           <div class="desktop-primary-actions">
             <button class="desktop-start-reading" @click="startOnline()">
@@ -516,7 +516,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
               class="desktop-favorite"
               :class="{ favorited: isFavorite }"
               :disabled="favoriteBusy"
-              :aria-label="isFavorite ? '取消收藏' : '收藏'"
+              :aria-label="isFavorite ? 'Remove favorite' : 'Favorite'"
               @click="favoriteWork"
             >
               <LoaderCircle v-if="favoriteBusy" class="spin" :size="17" />
@@ -524,13 +524,13 @@ function groupChaptersByVolume(chapters: Chapter[]) {
                 v-else
                 :size="17"
                 :fill="isFavorite ? 'currentColor' : 'none'"
-              />{{ isFavorite ? "已收藏" : "收藏" }}
+              />{{ isFavorite ? "Favorited" : "Favorite" }}
             </button>
             <button class="desktop-action" @click="openDownload">
-              <Download :size="17" />下载
+              <Download :size="17" />Download
             </button>
             <button class="desktop-action" @click="openOfficialPage">
-              <ExternalLink :size="17" />官方网页
+              <ExternalLink :size="17" />Official page
             </button>
           </div>
           <div class="desktop-secondary-actions">
@@ -538,46 +538,46 @@ function groupChaptersByVolume(chapters: Chapter[]) {
             <ListTree v-else :size="16" />
             {{
               remoteMediaDetecting
-                ? "正在探测有声与漫画"
-                : "目录仅显示当前作品类型，其他类型请切换查看"
+                ? "Detecting audiobook and comic"
+                : "Contents show only the current work type. Switch type to view others."
             }}
           </div>
         </div>
       </section>
-      <aside class="desktop-book-facts glass" aria-label="作品信息">
+      <aside class="desktop-book-facts glass" aria-label="Book info">
         <div class="desktop-score-card" :class="scoreToneClass(novel.score)">
           <div>
-            <small>源站评分</small
+            <small>Source rating</small
             ><strong>{{
               novel.score != null ? novel.score.toFixed(1) : "--"
             }}</strong>
           </div>
-          <span><Star :size="15" fill="currentColor" />仅作参考</span>
+          <span><Star :size="15" fill="currentColor" />For reference only</span>
         </div>
-        <div class="desktop-key-metrics" aria-label="作品核心数据">
+        <div class="desktop-key-metrics" aria-label="Key stats">
           <div>
             <BookOpen :size="16" /><strong>{{
               formatMetric(novel.characterCount)
             }}</strong
-            ><span>字数</span>
+            ><span>Word count</span>
           </div>
           <div>
             <Ticket :size="16" /><strong>{{
               formatMetric(novel.ticketCount)
             }}</strong
-            ><span>月票</span>
+            ><span>Monthly tickets</span>
           </div>
           <div>
             <Heart :size="16" fill="currentColor" /><strong>{{
               formatMetric(novel.markCount)
             }}</strong
-            ><span>点赞</span>
+            ><span>Likes</span>
           </div>
         </div>
         <div
           v-if="bookFacts.length"
           class="desktop-fact-table"
-          aria-label="作品详细信息"
+          aria-label="Book details"
         >
           <div v-for="fact in bookFacts" :key="fact.label">
             <span>{{ fact.label }}</span
@@ -600,17 +600,17 @@ function groupChaptersByVolume(chapters: Chapter[]) {
         <header>
           <div>
             <small>ABOUT THIS BOOK</small>
-            <h3 id="remote-full-description-title">内容简介</h3>
+            <h3 id="remote-full-description-title">Synopsis</h3>
           </div>
-          <button title="关闭简介" @click="descriptionModalOpen = false">
+          <button title="Close synopsis" @click="descriptionModalOpen = false">
             <X :size="19" />
           </button>
         </header>
-        <p>{{ novel.description || "暂无简介" }}</p>
+        <p>{{ novel.description || "No synopsis yet" }}</p>
       </section>
     </ModalShell>
 
-    <section class="desktop-content-tabs" aria-label="远程作品类型">
+    <section class="desktop-content-tabs" aria-label="Remote book type">
       <button
         v-for="media in mediaTypes"
         :key="media"
@@ -625,7 +625,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
         <BookOpen v-else :size="23" />
         <span>
           <strong>{{
-            media === "audio" ? "有声" : media === "comic" ? "漫画" : "小说"
+            media === "audio" ? "Audio" : media === "comic" ? "Comic" : "Novel"
           }}</strong>
           <small>{{ mediaDescription(media) }}</small>
         </span>
@@ -634,27 +634,27 @@ function groupChaptersByVolume(chapters: Chapter[]) {
     </section>
 
     <section class="book-detail-sheet">
-      <section class="summary-row" aria-label="作品核心数据">
+      <section class="summary-row" aria-label="Key stats">
         <div>
           <BookOpen :size="16" /><strong>{{
             formatMetric(novel.characterCount)
           }}</strong
-          ><span>字数</span>
+          ><span>Word count</span>
         </div>
         <div>
           <Ticket :size="16" /><strong>{{
             formatMetric(novel.ticketCount)
           }}</strong
-          ><span>月票</span>
+          ><span>Monthly tickets</span>
         </div>
         <div>
           <Heart :size="16" fill="currentColor" /><strong>{{
             formatMetric(novel.markCount)
           }}</strong
-          ><span>点赞</span>
+          ><span>Likes</span>
         </div>
       </section>
-      <section class="format-switches" aria-label="内容类型">
+      <section class="format-switches" aria-label="Content type">
         <button
           v-for="media in mobileSwitchMediaTypes"
           :key="media"
@@ -683,7 +683,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
           novel.tags?.length
         "
         class="mobile-book-tags"
-        aria-label="作品标签"
+        aria-label="Tags"
       >
         <span
           v-if="remoteStatusLabel"
@@ -699,23 +699,23 @@ function groupChaptersByVolume(chapters: Chapter[]) {
       <section class="book-intro" aria-labelledby="book-intro-title">
         <div class="section-title">
           <span />
-          <h3 id="book-intro-title">内容简介</h3>
+          <h3 id="book-intro-title">Synopsis</h3>
         </div>
         <p :class="{ expanded: descriptionExpanded }">
-          {{ novel.description || "暂无简介" }}
+          {{ novel.description || "No synopsis yet" }}
         </p>
         <button
           v-if="novel.description && novel.description.length > 104"
           class="expand-description"
           @click="descriptionExpanded = !descriptionExpanded"
         >
-          {{ descriptionExpanded ? "收起简介" : "展开简介" }}
+          {{ descriptionExpanded ? "Collapse synopsis" : "Expand synopsis" }}
         </button>
       </section>
       <button class="mobile-latest-chapter" @click="showDirectory">
-        <span class="latest-badge">最近</span>
+        <span class="latest-badge">Latest</span>
         <span class="latest-copy">
-          <strong>{{ novel.latestChapterTitle || "暂无最新章节信息" }}</strong>
+          <strong>{{ novel.latestChapterTitle || "No latest chapter info yet" }}</strong>
           <small>{{
             formatSourceDate(novel.latestChapterTime || novel.lastUpdateTime)
           }}</small>
@@ -724,7 +724,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
       </button>
     </section>
     <section ref="directoryElement" class="remote-lower-content">
-      <section class="book-discussion" aria-label="读者反馈">
+      <section class="book-discussion" aria-label="Reader feedback">
         <DiscussionDanmaku :items="discussionHighlights" />
         <header class="discussion-heading">
           <DiscussionTabs
@@ -732,24 +732,24 @@ function groupChaptersByVolume(chapters: Chapter[]) {
             @update:model-value="selectDiscussionTab"
           />
           <button class="all-comments" @click="openComments">
-            全部评论<ChevronRight :size="15" />
+            AllComments<ChevronRight :size="15" />
           </button>
         </header>
 
         <div v-if="discussion.loading" class="discussion-state">
           <LoaderCircle class="spin" :size="22" />
-          {{ discussionTab === "reviews" ? "正在读取书评" : "正在读取评论" }}
+          {{ discussionTab === "reviews" ? "Loading book reviews" : "Loading comments" }}
         </div>
         <div
           v-else-if="discussion.error && !discussion.items.length"
           class="discussion-state error"
         >
           <span>{{ discussion.error }}</span>
-          <button @click="reloadDiscussion">重试</button>
+          <button @click="reloadDiscussion">Retry</button>
         </div>
         <div v-else-if="!discussion.items.length" class="discussion-state">
           <MessageCircle :size="22" />
-          {{ discussionTab === "reviews" ? "暂无书评" : "暂无评论" }}
+          {{ discussionTab === "reviews" ? "No book reviews yet" : "No comments yet" }}
         </div>
         <div v-else class="discussion-preview">
           <BookCommentCard
@@ -769,21 +769,21 @@ function groupChaptersByVolume(chapters: Chapter[]) {
         <header class="remote-panel-heading">
           <div>
             <small>REMOTE DIRECTORY</small>
-            <h3 id="remote-directory-title">{{ currentMediaLabel }}目录</h3>
+            <h3 id="remote-directory-title">{{ currentMediaLabel }}Contents</h3>
           </div>
           <span v-if="currentDirectoryCount"
-            >{{ currentDirectoryCount }} 章</span
+            >{{ currentDirectoryCount }} chapters</span
           >
         </header>
         <div v-if="directoryLoading" class="remote-directory-empty">
           <LoaderCircle class="spin" :size="22" /><span
-            >正在读取{{ currentMediaLabel }}目录</span
+            >Loading {{ currentMediaLabel }} contents</span
           >
         </div>
         <div v-else-if="directoryError" class="remote-directory-empty error">
           <span>{{ directoryError }}</span>
           <div class="directory-error-actions">
-            <button @click="ensureDirectory(true)">重试</button>
+            <button @click="ensureDirectory(true)">Retry</button>
           </div>
         </div>
         <div
@@ -821,7 +821,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
                   v-if="chapter.cover"
                   class="remote-comic-cover"
                   :src="chapter.cover"
-                  :alt="`${chapter.title} 预览`"
+                  :alt="`${chapter.title} preview`"
                   loading="lazy"
                   decoding="async"
                 />
@@ -835,11 +835,11 @@ function groupChaptersByVolume(chapters: Chapter[]) {
                   v-if="chapter.isVip"
                   class="chapter-badge vip"
                   :class="{ unlocked: chapter.isUnlocked === true }"
-                  :title="chapter.isUnlocked === true ? '已解锁' : 'VIP 章节'"
+                  :title="chapter.isUnlocked === true ? 'Unlocked' : 'VIP chapter'"
                   ><LockKeyholeOpen
                     v-if="chapter.isUnlocked === true"
                     :size="12"
-                    aria-label="已解锁"
+                    aria-label="Unlocked"
                   />VIP</span
                 >
                 <ChevronRight v-if="mode === 'comic'" :size="13" />
@@ -853,24 +853,24 @@ function groupChaptersByVolume(chapters: Chapter[]) {
           ></div>
         </div>
         <div v-else class="remote-directory-empty">
-          <ListTree :size="22" /><span>暂无目录内容</span>
+          <ListTree :size="22" /><span>No contents yet</span>
         </div>
       </section>
     </section>
-    <nav class="mobile-reading-bar" aria-label="远程作品操作">
+    <nav class="mobile-reading-bar" aria-label="Remote book actions">
       <button
         class="directory-action"
-        title="浏览远程目录"
+        title="Browse remote contents"
         @click="showDirectory"
       >
-        <ListTree :size="21" /><span>目录</span></button
-      ><button class="online-action" title="下载章节" @click="openDownload">
-        <Download :size="20" /><span>下载</span></button
+        <ListTree :size="21" /><span>Contents</span></button
+      ><button class="online-action" title="Download chapters" @click="openDownload">
+        <Download :size="20" /><span>Download</span></button
       ><button
         class="favorite-action"
         :class="{ favorited: isFavorite }"
         :disabled="favoriteBusy"
-        :aria-label="isFavorite ? '取消收藏' : '收藏'"
+        :aria-label="isFavorite ? 'Remove favorite' : 'Favorite'"
         @click="favoriteWork"
       >
         <LoaderCircle v-if="favoriteBusy" class="spin" :size="18" />
@@ -878,7 +878,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
           v-else
           :size="18"
           :fill="isFavorite ? 'currentColor' : 'none'"
-        /><span>{{ isFavorite ? "已收藏" : "收藏" }}</span></button
+        /><span>{{ isFavorite ? "Favorited" : "Favorite" }}</span></button
       ><button class="primary-action" @click="startOnline()">
         <Play :size="17" />{{ onlineActionLabel }}
       </button>
@@ -886,17 +886,17 @@ function groupChaptersByVolume(chapters: Chapter[]) {
     <DrawerShell
       :open="directoryOpen"
       align="bottom"
-      :title="`${currentMediaLabel}目录`"
+      :title="`${currentMediaLabel} contents`"
       :body-ref="setDrawerDirectoryElement"
       @close="directoryOpen = false"
       @scroll="handleDrawerDirectoryScroll"
     >
       <div v-if="directoryLoading" class="drawer-state">
-        <LoaderCircle class="spin" :size="24" />正在读取目录
+        <LoaderCircle class="spin" :size="24" />Loading contents
       </div>
       <div v-else-if="directoryError" class="drawer-state error">
         <span>{{ directoryError }}</span>
-        <button @click="ensureDirectory(true)">重试</button>
+        <button @click="ensureDirectory(true)">Retry</button>
       </div>
       <template v-else-if="currentDirectoryCount">
         <div
@@ -927,7 +927,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
               v-if="row.cover"
               class="remote-comic-cover"
               :src="row.cover"
-              :alt="`${row.title} 预览`"
+              :alt="`${row.title} preview`"
               loading="lazy"
               decoding="async"
             />
@@ -941,11 +941,11 @@ function groupChaptersByVolume(chapters: Chapter[]) {
               v-if="row.isVip"
               class="chapter-badge vip"
               :class="{ unlocked: row.isUnlocked === true }"
-              :title="row.isUnlocked === true ? '已解锁' : 'VIP 章节'"
+              :title="row.isUnlocked === true ? 'Unlocked' : 'VIP chapter'"
               ><LockKeyholeOpen
                 v-if="row.isUnlocked === true"
                 :size="12"
-                aria-label="已解锁"
+                aria-label="Unlocked"
               />VIP</span
             >
             <ChevronRight v-if="mode === 'comic'" :size="16" />
@@ -957,18 +957,18 @@ function groupChaptersByVolume(chapters: Chapter[]) {
           aria-hidden="true"
         ></div>
       </template>
-      <div v-else class="drawer-state"><ListTree :size="24" />暂无目录内容</div>
+      <div v-else class="drawer-state"><ListTree :size="24" />No contents yet</div>
     </DrawerShell>
   </section>
   <main v-else class="detail-page detail-state">
     <header class="detail-navigation">
-      <button class="nav-circle" title="返回上一页" @click="goBack">
-        <ChevronLeft :size="22" /><span class="desktop-nav-label">返回</span>
+      <button class="nav-circle" title="Back to previous page" @click="goBack">
+        <ChevronLeft :size="22" /><span class="desktop-nav-label">Back</span>
       </button>
     </header>
     <div class="detail-loading">
       {{
-        remote.remoteBookLoading.value ? "正在读取作品详情" : "未找到远程作品"
+        remote.remoteBookLoading.value ? "Loading book details" : "Remote book not found"
       }}
     </div>
   </main>

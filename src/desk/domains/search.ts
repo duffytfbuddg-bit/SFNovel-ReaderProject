@@ -25,7 +25,7 @@ export function createSearchDesk({ refreshAuthStatus, notify }: SearchDeskOption
         query: query.value.trim(),
       });
     } catch (error) {
-      notify(nativeErrorMessage(error, "搜索失败"), "error");
+      notify(nativeErrorMessage(error, "Search failed"), "error");
     } finally {
       loading.value = false;
     }

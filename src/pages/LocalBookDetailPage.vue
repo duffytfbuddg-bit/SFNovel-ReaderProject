@@ -82,8 +82,8 @@ function firstMediaWithContent(fallback: MediaType): MediaType {
 const selectedMediaType = ref<MediaType>(firstMediaWithContent("comic"));
 const emptyWork: LocalWorkMetadata = {
   id: 0,
-  title: "未命名作品",
-  author: "未知作者",
+  title: "Untitled work",
+  author: "Unknown author",
   description: "",
   tags: [],
 };
@@ -262,16 +262,16 @@ const descriptionModalOpen = ref(false);
 const desktopDirectoryElement = ref<HTMLElement>();
 const primaryActionLabel = computed(() =>
   selectedMediaType.value === "comic"
-    ? "阅读漫画"
+    ? "Read comic"
     : selectedMediaType.value === "audio"
-      ? "播放有声"
+      ? "Play audiobook"
       : textChapterCount.value
-        ? "开始阅读"
-        : "播放有声",
+        ? "Start reading"
+        : "Play audiobook",
 );
 const localStatusLabel = computed(() => {
   if (currentWork.value.isFinished == null) return "";
-  return currentWork.value.isFinished ? "已完结" : "连载中";
+  return currentWork.value.isFinished ? "Completed" : "Ongoing";
 });
 const desktopBookFacts = computed(() => {
   const currentBook = currentWork.value;
@@ -279,17 +279,17 @@ const desktopBookFacts = computed(() => {
   const facts: Array<{ label: string; value: string; title?: string }> = [];
   const updatedAt = currentBook.latestChapterTime || currentBook.lastUpdateTime;
   if (updatedAt) {
-    facts.push({ label: "最近更新", value: formatSourceDate(updatedAt) });
+    facts.push({ label: "Latest update", value: formatSourceDate(updatedAt) });
   }
   if (currentBook.viewCount != null) {
-    facts.push({ label: "热度", value: formatMetric(currentBook.viewCount) });
+    facts.push({ label: "Heat", value: formatMetric(currentBook.viewCount) });
   }
   if (currentBook.pointCount != null) {
-    facts.push({ label: "人气", value: formatMetric(currentBook.pointCount) });
+    facts.push({ label: "Popularity", value: formatMetric(currentBook.pointCount) });
   }
   if (currentBook.favoriteCount != null) {
     facts.push({
-      label: "收藏",
+      label: "Favorite",
       value: formatMetric(currentBook.favoriteCount),
     });
   }
@@ -307,22 +307,22 @@ const MEDIA_KINDS: Record<
   { title: string; exportAction: string; countUnit: string; countEmpty: string }
 > = {
   novel: {
-    title: "小说",
-    exportAction: "导出小说",
-    countUnit: "个本地章节",
-    countEmpty: "暂无本地章节",
+    title: "Novel",
+    exportAction: "Export novel",
+    countUnit: "local chapters",
+    countEmpty: "No local chapters yet",
   },
   audio: {
-    title: "有声",
-    exportAction: "导出有声",
-    countUnit: "条本地音轨",
-    countEmpty: "暂无本地音轨",
+    title: "Audio",
+    exportAction: "Export audiobook",
+    countUnit: "local audio tracks",
+    countEmpty: "No local audio tracks yet",
   },
   comic: {
-    title: "漫画",
-    exportAction: "导出漫画",
-    countUnit: "个本地章节",
-    countEmpty: "暂无本地漫画章节",
+    title: "Comic",
+    exportAction: "Export comic",
+    countUnit: "local chapters",
+    countEmpty: "No local comic chapters yet",
   },
 };
 
@@ -516,10 +516,10 @@ watch(
       />
       <div class="hero-shade" />
       <header class="detail-navigation">
-        <button class="nav-circle" title="返回本地书库" @click="goBack">
+        <button class="nav-circle" title="Back to local library" @click="goBack">
           <ChevronLeft :size="22" />
         </button>
-        <span class="local-label"><LibraryBig :size="14" />本地作品</span>
+        <span class="local-label"><LibraryBig :size="14" />Local book</span>
       </header>
 
       <div class="hero-copy">
@@ -548,7 +548,7 @@ watch(
             <img
               v-if="currentWork.cover"
               :src="currentWork.cover"
-              :alt="`${currentWork.title} 封面`"
+              :alt="`${currentWork.title} cover`"
             />
             <BookOpen v-else :size="54" />
           </div>
@@ -557,7 +557,7 @@ watch(
           <div class="desktop-book-copy">
             <h2>{{ currentWork.title }}</h2>
             <p class="desktop-author">{{ currentWork.author }}</p>
-            <div class="desktop-tags" aria-label="作品标签">
+            <div class="desktop-tags" aria-label="Tags">
               <span
                 v-if="localStatusLabel"
                 class="status-tag"
@@ -574,7 +574,7 @@ watch(
               :disabled="!currentWork.description"
               @click="descriptionModalOpen = true"
             >
-              <span> {{ currentWork.description || "暂无本地简介" }}</span>
+              <span> {{ currentWork.description || "No local synopsis yet" }}</span>
             </button>
 
             <div class="desktop-primary-actions">
@@ -591,67 +591,67 @@ watch(
                 class="desktop-directory-button"
                 @click="focusDesktopDirectory()"
               >
-                <ListTree :size="18" />浏览目录
+                <ListTree :size="18" />Browse contents
               </button>
             </div>
-            <div class="desktop-secondary-actions" aria-label="本地作品操作">
+            <div class="desktop-secondary-actions" aria-label="Local book actions">
               <button
                 v-if="currentWork.id"
                 @click="workspace.continueDownload(selectedMediaType)"
               >
-                <Download :size="16" />补充下载
+                <Download :size="16" />Download more
               </button>
               <button
                 v-if="currentWork.id && selectedMediaType !== 'audio'"
                 @click="workspace.startOnlineFromLibrary(selectedMediaType)"
               >
-                <ExternalLink :size="16" />在线阅读
+                <ExternalLink :size="16" />Read online
               </button>
               <button
                 :disabled="Boolean(exporting) || !canExportCurrentMedia"
                 @click="exportCurrentMedia"
               >
                 <FileDown :size="16" />{{
-                  exporting ? "正在导出" : exportActionLabel
+                  exporting ? "Exporting" : exportActionLabel
                 }}
               </button>
             </div>
           </div>
         </section>
-        <aside class="desktop-book-facts glass" aria-label="作品状态">
+        <aside class="desktop-book-facts glass" aria-label="Status">
           <div
             class="desktop-score-card"
             :class="scoreToneClass(currentWork.score)"
           >
             <div>
-              <small>源站评分</small>
+              <small>Source rating</small>
               <strong>{{
                 currentWork.score != null ? currentWork.score.toFixed(1) : "0.0"
               }}</strong>
             </div>
-            <span><Star :size="15" fill="currentColor" />仅作参考</span>
+            <span><Star :size="15" fill="currentColor" />For reference only</span>
           </div>
-          <div class="desktop-key-metrics" aria-label="作品核心数据">
+          <div class="desktop-key-metrics" aria-label="Key stats">
             <div>
               <BookOpen :size="16" />
               <strong>{{ formatMetric(currentWork.characterCount) }}</strong>
-              <span>字数</span>
+              <span>Word count</span>
             </div>
             <div>
               <Ticket :size="16" />
               <strong>{{ formatMetric(currentWork.ticketCount) }}</strong>
-              <span>月票</span>
+              <span>Monthly tickets</span>
             </div>
             <div>
               <Heart :size="16" fill="currentColor" />
               <strong>{{ formatMetric(currentWork.markCount) }}</strong>
-              <span>点赞</span>
+              <span>Likes</span>
             </div>
           </div>
           <div
             v-if="desktopBookFacts.length"
             class="desktop-fact-table"
-            aria-label="作品详细信息"
+            aria-label="Book details"
           >
             <div v-for="fact in desktopBookFacts" :key="fact.label">
               <span>{{ fact.label }}</span>
@@ -661,7 +661,7 @@ watch(
         </aside>
       </section>
 
-      <section class="desktop-content-tabs" aria-label="已保存内容类型">
+      <section class="desktop-content-tabs" aria-label="Saved content type">
         <button
           class="desktop-content-tab novel-tab glass"
           :class="{ active: desktopContentTab === 'novel' }"
@@ -670,9 +670,9 @@ watch(
         >
           <BookOpen :size="23" />
           <span
-            ><strong>小说</strong
+            ><strong>Novel</strong
             ><small>{{
-              textChapterCount ? `${textChapterCount} 个章节` : "尚无本地章节"
+              textChapterCount ? `${textChapterCount} chapters` : "No local chapters yet"
             }}</small></span
           >
           <ChevronRight :size="18" />
@@ -685,9 +685,9 @@ watch(
         >
           <Headphones :size="23" />
           <span
-            ><strong>有声</strong
+            ><strong>Audio</strong
             ><small>{{
-              audioChapterCount ? `${audioChapterCount} 条音轨` : "尚无本地音轨"
+              audioChapterCount ? `${audioChapterCount} audio tracks` : "No local audio tracks yet"
             }}</small></span
           >
           <ChevronRight :size="18" />
@@ -700,11 +700,11 @@ watch(
         >
           <Images :size="23" />
           <span
-            ><strong>漫画</strong
+            ><strong>Comic</strong
             ><small>{{
               comicChapterCount
-                ? `${comicChapterCount} 个章节`
-                : "尚无本地漫画章节"
+                ? `${comicChapterCount} chapters`
+                : "No local comic chapters yet"
             }}</small></span
           >
           <ChevronRight :size="18" />
@@ -717,14 +717,14 @@ watch(
       <aside
         ref="desktopDirectoryElement"
         class="desktop-directory glass"
-        aria-label="本地目录"
+        aria-label="Local contents"
       >
         <header>
           <div>
             <small>DOWNLOADED CONTENT</small>
-            <h3>章节目录</h3>
+            <h3>Chapter list</h3>
           </div>
-          <span>{{ desktopDirectoryCount }} 项</span>
+          <span>{{ desktopDirectoryCount }} items</span>
         </header>
         <div
           v-if="desktopDirectoryRows.length"
@@ -767,7 +767,7 @@ watch(
               <img
                 v-if="row.cover"
                 :src="row.cover"
-                :alt="`${row.title} 首图`"
+                :alt="`${row.title} hero image`"
               />
               <Images v-else :size="18" />
               <span>{{ row.title }}</span
@@ -783,7 +783,7 @@ watch(
           <Images v-if="desktopContentTab === 'comic'" :size="27" />
           <ListTree v-else :size="27" />
           {{
-            desktopContentTab === "comic" ? "暂无漫画章节" : "暂无已下载内容"
+            desktopContentTab === "comic" ? "No comic chapters yet" : "No downloaded content yet"
           }}
         </div>
       </aside>
@@ -801,37 +801,37 @@ watch(
           <header>
             <div>
               <small>ABOUT THIS BOOK</small>
-              <h3 id="full-description-title">内容简介</h3>
+              <h3 id="full-description-title">Synopsis</h3>
             </div>
-            <button title="关闭简介" @click="descriptionModalOpen = false">
+            <button title="Close synopsis" @click="descriptionModalOpen = false">
               <X :size="19" />
             </button>
           </header>
-          <p>{{ currentWork.description || "暂无本地简介" }}</p>
+          <p>{{ currentWork.description || "No local synopsis yet" }}</p>
         </section>
       </ModalShell>
     </section>
 
     <section class="book-detail-sheet">
-      <section class="summary-row" aria-label="作品核心数据">
+      <section class="summary-row" aria-label="Key stats">
         <div>
           <BookOpen :size="16" />
           <strong>{{ formatMetric(currentWork.characterCount) }}</strong
-          ><span>字数</span>
+          ><span>Word count</span>
         </div>
         <div>
           <Ticket :size="16" />
           <strong>{{ formatMetric(currentWork.ticketCount) }}</strong
-          ><span>月票</span>
+          ><span>Monthly tickets</span>
         </div>
         <div>
           <Heart :size="16" fill="currentColor" />
           <strong>{{ formatMetric(currentWork.markCount) }}</strong
-          ><span>点赞</span>
+          ><span>Likes</span>
         </div>
       </section>
 
-      <section class="format-switches" aria-label="内容类型">
+      <section class="format-switches" aria-label="Content type">
         <button
           v-for="media in mobileSwitchMediaTypes"
           :key="media"
@@ -858,7 +858,7 @@ watch(
           localStatusLabel || currentWork.typeName || currentWork.tags.length
         "
         class="mobile-book-tags"
-        aria-label="作品标签"
+        aria-label="Tags"
       >
         <span
           v-if="localStatusLabel"
@@ -875,25 +875,25 @@ watch(
       <section class="book-intro" aria-labelledby="book-intro-title">
         <div class="section-title">
           <span />
-          <h3 id="book-intro-title">内容简介</h3>
+          <h3 id="book-intro-title">Synopsis</h3>
         </div>
         <p :class="{ expanded: descriptionExpanded }">
-          {{ currentWork.description || "暂无本地简介" }}
+          {{ currentWork.description || "No local synopsis yet" }}
         </p>
         <button
           v-if="currentWork.description && currentWork.description.length > 104"
           class="expand-description"
           @click="descriptionExpanded = !descriptionExpanded"
         >
-          {{ descriptionExpanded ? "收起简介" : "展开简介" }}
+          {{ descriptionExpanded ? "Collapse synopsis" : "Expand synopsis" }}
         </button>
       </section>
 
       <button class="mobile-latest-chapter" @click="openDirectory()">
-        <span class="latest-badge">最近</span>
+        <span class="latest-badge">Latest</span>
         <span class="latest-copy">
           <strong>{{
-            currentWork.latestChapterTitle || "暂无最新章节"
+            currentWork.latestChapterTitle || "No latest chapter yet"
           }}</strong>
           <small>{{
             formatSourceDate(
@@ -905,16 +905,16 @@ watch(
       </button>
     </section>
 
-    <nav class="mobile-reading-bar" aria-label="阅读操作">
+    <nav class="mobile-reading-bar" aria-label="Reading actions">
       <button class="directory-action" @click="openDirectory()">
-        <ListTree :size="21" /><span>目录</span>
+        <ListTree :size="21" /><span>Contents</span>
       </button>
       <button
         v-if="currentWork.id"
         class="directory-action"
         @click="workspace.continueDownload(selectedMediaType)"
       >
-        <Download :size="21" /><span>下载</span>
+        <Download :size="21" /><span>Download</span>
       </button>
       <button
         class="directory-action"
@@ -922,15 +922,15 @@ watch(
         :title="exportActionLabel"
         @click="exportCurrentMedia"
       >
-        <FileDown :size="21" /><span>导出</span>
+        <FileDown :size="21" /><span>Export</span>
       </button>
       <button
         v-if="currentWork.id && selectedMediaType !== 'audio'"
         class="directory-action"
-        title="在线阅读"
+        title="Read online"
         @click="workspace.startOnlineFromLibrary(selectedMediaType)"
       >
-        <ExternalLink :size="21" /><span>在线</span>
+        <ExternalLink :size="21" /><span>Online</span>
       </button>
       <button
         class="primary-action"
@@ -946,7 +946,7 @@ watch(
     <DrawerShell
       :open="directoryOpen"
       align="bottom"
-      :title="`${mediaTitle(selectedMediaType)}目录`"
+      :title="`${mediaTitle(selectedMediaType)} contents`"
       :body-ref="setMobileDirectoryElement"
       @close="directoryOpen = false"
       @scroll="handleMobileDirectoryScroll"
@@ -989,7 +989,7 @@ watch(
             class="comic-directory-row"
             @click="readComicChapter(row.id)"
           >
-            <img v-if="row.cover" :src="row.cover" :alt="`${row.title} 首图`" />
+            <img v-if="row.cover" :src="row.cover" :alt="`${row.title} hero image`" />
             <Images v-else :size="21" />
             <strong>{{ row.title }}</strong
             ><ChevronRight :size="16" />
@@ -1001,7 +1001,7 @@ watch(
         ></div>
       </template>
       <div v-else class="drawer-state">
-        <ListTree :size="24" />暂无已下载内容
+        <ListTree :size="24" />No downloaded content yet
       </div>
     </DrawerShell>
   </section>

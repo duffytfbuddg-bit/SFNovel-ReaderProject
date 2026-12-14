@@ -56,7 +56,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     const image = new Image();
     image.decoding = "async";
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error(`插图加载失败：${src}`));
+    image.onerror = () => reject(new Error(`Failed to load illustration: ${src}`));
     image.src = src;
   });
 }
@@ -112,7 +112,7 @@ export class PagedEngine {
 
   constructor(canvas: HTMLCanvasElement, callbacks: PagedEngineCallbacks) {
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("无法创建翻页 Canvas 上下文");
+    if (!ctx) throw new Error("Failed to create a page-flip Canvas context");
     this.canvas = canvas;
     this.ctx = ctx;
     this.callbacks = callbacks;
