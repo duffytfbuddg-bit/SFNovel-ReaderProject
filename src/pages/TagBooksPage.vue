@@ -2,7 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { BookOpen, ChevronLeft, LoaderCircle } from "@lucide/vue";
 import { computed, onMounted, ref } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import NovelCard from "../components/NovelCard.vue";
 import PageFrame from "../components/PageFrame.vue";
 import { usePicker, useRemote, useWorkspace } from "../desk";
@@ -10,7 +10,6 @@ import type { Novel } from "../types";
 import { formatMonthDay } from "../utils/format";
 
 const route = useRoute();
-const router = useRouter();
 const workspace = useWorkspace();
 const remote = useRemote();
 const picker = usePicker();
@@ -37,21 +36,13 @@ async function load() {
 }
 
 onMounted(() => void load());
-
-function goBack() {
-  if (window.history.length > 1) {
-    router.back();
-  } else {
-    void workspace.navigate("discover");
-  }
-}
 </script>
 
 <template>
   <PageFrame>
     <main class="tag-page">
       <header class="tag-header">
-        <button type="button" class="back-button" title="Back" @click="goBack">
+        <button type="button" class="back-button" title="Back" @click="workspace.back()">
           <ChevronLeft :size="20" /><span>Back</span>
         </button>
         <h1>{{ tagName }}</h1>

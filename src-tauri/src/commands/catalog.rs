@@ -31,10 +31,13 @@ pub(crate) async fn novels_by_tag(
     app: tauri::AppHandle,
     type_id: i64,
     sys_tag_id: i64,
+    tag_name: String,
+    sort: String,
+    page: i64,
 ) -> AppResult<Vec<SearchNovel>> {
     let (remote, storage) = super::runtime(&app).await?;
     CatalogService::new(&remote, &storage)
-        .novels_by_tag(type_id, sys_tag_id)
+        .novels_by_tag(type_id, sys_tag_id, &tag_name, &sort, page)
         .await
 }
 

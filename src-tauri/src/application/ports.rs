@@ -26,7 +26,14 @@ pub(crate) trait RemoteGateway: Send + Sync {
     /// 搜索公开作品。
     async fn search(&self, query: &str) -> AppResult<Vec<SearchNovel>>;
     /// 按分类编号与系统标签编号读取作品列表。
-    async fn novels_by_tag(&self, type_id: i64, sys_tag_id: i64) -> AppResult<Vec<SearchNovel>>;
+    async fn novels_by_tag(
+        &self,
+        type_id: i64,
+        sys_tag_id: i64,
+        tag_name: &str,
+        sort: &str,
+        page: i64,
+    ) -> AppResult<Vec<SearchNovel>>;
     /// 读取首页推荐、排行、最近更新与分类。
     async fn discover(&self, type_id: Option<i64>) -> AppResult<DiscoverFeed>;
     /// 读取小说、漫画或有声作品的公开评论。

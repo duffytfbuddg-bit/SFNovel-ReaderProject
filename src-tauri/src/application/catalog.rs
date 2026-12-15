@@ -54,10 +54,25 @@ impl<'a, R: RemoteGateway, S: LibraryStore> CatalogService<'a, R, S> {
         &self,
         type_id: i64,
         sys_tag_id: i64,
+        tag_name: &str,
+        sort: &str,
+        page: i64,
     ) -> AppResult<Vec<SearchNovel>> {
         validate_positive_id(type_id, "分类编号")?;
         validate_positive_id(sys_tag_id, "标签编号")?;
-        self.remote.novels_by_tag(type_id, sys_tag_id).await
+        if page < 0 {
+            return Err(AppError::invalid_input("页码无效"));
+        }
+        match sort {
+            "new" => self.remote.novels_by_tag(type_id, sys_tag_id, tag_name, sort, page).await,
+            "hot" => {
+                if tag_name.trim().is_empty() {
+                    return Err(AppError::invalid_input("标签名称无效"));
+                }
+                self.remote.novels_by_tag(type_id, sys_tag_id, tag_name, sort, page).await
+            }
+            _ => Err(AppError::invalid_input("排序方式无效")),
+        }
     }
 
     pub(crate) async fn discover(&self, type_id: Option<i64>) -> AppResult<DiscoverFeed> {

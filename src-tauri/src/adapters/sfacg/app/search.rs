@@ -7,14 +7,25 @@ use serde_json::Value;
 impl AppClient {
     /// 搜索公开小说、有声和漫画，并转换为渲染层使用的记录。
     pub(crate) async fn search_novels(&self, query: &str) -> Result<Vec<SearchNovel>, AppApiError> {
+        self.search_page(query, "hot", 0, 12).await
+    }
+
+    /// 分页搜索；sort 可选 hot（浏览量）/ update（更新时间），其余值即默认综合排序。
+    pub(crate) async fn search_page(
+        &self,
+        query: &str,
+        sort: &str,
+        page: i64,
+        size: i64,
+    ) -> Result<Vec<SearchNovel>, AppApiError> {
         let response = self
             .get_public_data(
                 "/search/novels/result/new",
                 &[
-                    ("page", "0".to_string()),
+                    ("page", page.to_string()),
                     ("q", query.to_string()),
-                    ("size", "12".to_string()),
-                    ("sort", "hot".to_string()),
+                    ("size", size.to_string()),
+                    ("sort", sort.to_string()),
                     ("searchType", "0".to_string()),
                 ],
             )
@@ -33,19 +44,28 @@ impl AppClient {
         Ok(results)
     }
 
+    /// 热门标签页：用标签名走搜索接口的 hot 排序（浏览量降序）。
+    pub(crate) async fn search_by_tag_hot(
+        &self,
+        tag_name: &str,
+        page: i64,
+    ) -> Result<Vec<SearchNovel>, AppApiError> {
+        self.search_page(tag_name, "hot", page, 20).await
+    }
+
     /// 按分类与系统标签编号读取作品列表（官方 App 标签页同款接口）。
     pub(crate) async fn novels_by_sys_tag(
         &self,
         type_id: i64,
         sys_tag_id: i64,
+        page: i64,
     ) -> Result<Vec<SearchNovel>, AppApiError> {
         let data = self
             .get_public_data(
                 &format!("/novels/{type_id}/sysTags/{sys_tag_id}/novels"),
                 &[
-                    ("page", "0".to_string()),
+                    ("page", page.to_string()),
                     ("size", "20".to_string()),
-                    ("sort", "hot".to_string()),
                 ],
             )
             .await?;
