@@ -10,7 +10,7 @@ import type { Novel } from "../types";
 import { formatMonthDay } from "../utils/format";
 
 const PAGE_SIZE = 20;
-type TagSort = "hot" | "new";
+type TagSort = "hot" | "new" | "fav" | "finished";
 
 const route = useRoute();
 const router = useRouter();
@@ -20,8 +20,9 @@ const picker = usePicker();
 const typeId = computed(() => Number(route.query.tid));
 const sysTagId = computed(() => Number(route.query.sid));
 const tagName = computed(() => String(route.query.name || ""));
-const sort = ref<TagSort>("new");
+const sort = ref<TagSort>("hot");
 const results = ref<Novel[]>([]);
+const tagCount = ref<number | null>(null);
 const loading = ref(true);
 const loadingMore = ref(false);
 const loadMoreFailed = ref(false);
@@ -32,6 +33,18 @@ let requestToken = 0;
 
 function novelKey(novel: Novel) {
   return `${novel.novelId}-${novel.bookshelfType || "novel"}`;
+}
+
+async function loadTagCount() {
+  try {
+    const detail = await invoke<{ tagName: string; novelCount: number }>("sys_tag_detail", {
+      typeId: typeId.value,
+      sysTagId: sysTagId.value,
+    });
+    tagCount.value = detail.novelCount;
+  } catch {
+    tagCount.value = null;
+  }
 }
 
 async function loadFirst() {
@@ -105,9 +118,15 @@ function goBack() {
   }
 }
 
-watch([typeId, sysTagId], () => void loadFirst());
+watch([typeId, sysTagId], () => {
+  void loadFirst();
+  void loadTagCount();
+});
 
-onMounted(() => void loadFirst());
+onMounted(() => {
+  void loadFirst();
+  void loadTagCount();
+});
 </script>
 
 <template>
@@ -118,26 +137,42 @@ onMounted(() => void loadFirst());
           <ChevronLeft :size="20" /><span>Back</span>
         </button>
         <h1>{{ tagName }}</h1>
-        <div class="sort-options" role="group" aria-label="Sort">
-          <button
-            type="button"
-            :class="{ active: sort === 'hot' }"
-            :aria-pressed="sort === 'hot'"
-            @click="setSort('hot')"
-          >
-            Hot
-          </button>
-          <button
-            type="button"
-            :class="{ active: sort === 'new' }"
-            :aria-pressed="sort === 'new'"
-            @click="setSort('new')"
-          >
-            Newest
-          </button>
-        </div>
-        <span v-if="endReached && !loading && !failed" class="tag-count">{{ results.length }} works</span>
+        <span v-if="tagCount != null" class="tag-count">{{ tagCount.toLocaleString("en-US") }} works</span>
       </header>
+      <div class="sort-tabs" role="group" aria-label="Sort">
+        <button
+          type="button"
+          :class="{ active: sort === 'hot' }"
+          :aria-pressed="sort === 'hot'"
+          @click="setSort('hot')"
+        >
+          Popular
+        </button>
+        <button
+          type="button"
+          :class="{ active: sort === 'new' }"
+          :aria-pressed="sort === 'new'"
+          @click="setSort('new')"
+        >
+          Newest
+        </button>
+        <button
+          type="button"
+          :class="{ active: sort === 'fav' }"
+          :aria-pressed="sort === 'fav'"
+          @click="setSort('fav')"
+        >
+          Favorites
+        </button>
+        <button
+          type="button"
+          :class="{ active: sort === 'finished' }"
+          :aria-pressed="sort === 'finished'"
+          @click="setSort('finished')"
+        >
+          Completed
+        </button>
+      </div>
       <div v-if="loading" class="empty-state">
         <LoaderCircle class="spin" :size="26" />
         <p>Searching works</p>
@@ -201,7 +236,7 @@ onMounted(() => void loadFirst());
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: 18px 0 16px;
+  margin: 18px 0 8px;
 }
 .tag-header h1 {
   margin: 0;
@@ -228,31 +263,31 @@ onMounted(() => void loadFirst());
   color: #a9573c;
   background: #fffaf6;
 }
-.sort-options {
-  display: flex;
-  gap: 4px;
-  margin-left: auto;
-  padding: 3px;
-  border-radius: 999px;
-  background: rgba(255, 253, 250, 0.86);
-}
-.sort-options button {
-  padding: 6px 14px;
-  border: 0;
-  border-radius: 999px;
-  color: #8e7669;
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.sort-options button.active {
-  color: #fff;
-  background: #e18760;
-}
 .tag-count {
   color: #a28e82;
   font-size: 13px;
+}
+.sort-tabs {
+  display: flex;
+  gap: 28px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #efe6dd;
+}
+.sort-tabs button {
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: #8e7669;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.sort-tabs button.active {
+  color: #e5484d;
+  border-bottom-color: #e5484d;
+  font-weight: 600;
 }
 .empty-state,
 .load-more {

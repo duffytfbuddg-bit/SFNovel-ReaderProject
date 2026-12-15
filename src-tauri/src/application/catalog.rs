@@ -50,6 +50,16 @@ impl<'a, R: RemoteGateway, S: LibraryStore> CatalogService<'a, R, S> {
     }
 
     /// 读取首页发现数据。
+    pub(crate) async fn sys_tag_detail(
+        &self,
+        type_id: i64,
+        sys_tag_id: i64,
+    ) -> AppResult<crate::domain::catalog::SysTagDetail> {
+        validate_positive_id(type_id, "分类编号")?;
+        validate_positive_id(sys_tag_id, "标签编号")?;
+        self.remote.sys_tag_detail(type_id, sys_tag_id).await
+    }
+
     pub(crate) async fn novels_by_tag(
         &self,
         type_id: i64,
@@ -65,6 +75,12 @@ impl<'a, R: RemoteGateway, S: LibraryStore> CatalogService<'a, R, S> {
         }
         match sort {
             "new" => self.remote.novels_by_tag(type_id, sys_tag_id, tag_name, sort, page).await,
+            "fav" | "finished" => {
+                if tag_name.trim().is_empty() {
+                    return Err(AppError::invalid_input("标签名称无效"));
+                }
+                self.remote.novels_by_tag(type_id, sys_tag_id, tag_name, sort, page).await
+            }
             "hot" => {
                 if tag_name.trim().is_empty() {
                     return Err(AppError::invalid_input("标签名称无效"));

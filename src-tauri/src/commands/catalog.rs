@@ -42,6 +42,19 @@ pub(crate) async fn novels_by_tag(
 }
 
 #[tauri::command]
+/// 读取系统标签详情（名称与作品总数）。
+pub(crate) async fn sys_tag_detail(
+    app: tauri::AppHandle,
+    type_id: i64,
+    sys_tag_id: i64,
+) -> AppResult<crate::domain::catalog::SysTagDetail> {
+    let (remote, storage) = super::runtime(&app).await?;
+    CatalogService::new(&remote, &storage)
+        .sys_tag_detail(type_id, sys_tag_id)
+        .await
+}
+
+#[tauri::command]
 /// 读取首页推荐、分类、排行和最近更新。
 ///
 /// # 参数

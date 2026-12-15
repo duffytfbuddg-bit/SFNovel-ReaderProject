@@ -25,6 +25,8 @@ use std::collections::{HashMap, HashSet};
 pub(crate) trait RemoteGateway: Send + Sync {
     /// 搜索公开作品。
     async fn search(&self, query: &str) -> AppResult<Vec<SearchNovel>>;
+    /// 读取系统标签详情（名称与作品总数）。
+    async fn sys_tag_detail(&self, type_id: i64, sys_tag_id: i64) -> AppResult<crate::domain::catalog::SysTagDetail>;
     /// 按分类编号与系统标签编号读取作品列表。
     async fn novels_by_tag(
         &self,

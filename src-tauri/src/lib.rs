@@ -180,6 +180,7 @@ pub fn run() {
             commands::library::update_content_dictionary,
             commands::catalog::search_novels,
             commands::catalog::novels_by_tag,
+            commands::catalog::sys_tag_detail,
             commands::catalog::get_discover_feed,
             commands::catalog::get_book_comments,
             commands::catalog::get_comment_replies,

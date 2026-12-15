@@ -1,13 +1,13 @@
 use super::error::AppApiError;
 use super::parsing::{json_bool_field, json_i64_field, json_text_field, parse_tags};
 use super::AppClient;
-use crate::domain::catalog::SearchNovel;
+use crate::domain::catalog::{SearchNovel, SysTagDetail};
 use serde_json::Value;
 
 impl AppClient {
     /// 搜索公开小说、有声和漫画，并转换为渲染层使用的记录。
     pub(crate) async fn search_novels(&self, query: &str) -> Result<Vec<SearchNovel>, AppApiError> {
-        self.search_page(query, "hot", 0, 12).await
+        self.search_page(query, "hot", 0, 12, false).await
     }
 
     /// 分页搜索；sort 可选 hot（浏览量）/ update（更新时间），其余值即默认综合排序。
@@ -17,18 +17,20 @@ impl AppClient {
         sort: &str,
         page: i64,
         size: i64,
+        finished_only: bool,
     ) -> Result<Vec<SearchNovel>, AppApiError> {
+        let mut params = vec![
+            ("page", page.to_string()),
+            ("q", query.to_string()),
+            ("size", size.to_string()),
+            ("sort", sort.to_string()),
+            ("searchType", "0".to_string()),
+        ];
+        if finished_only {
+            params.push(("isFinish", "1".to_string()));
+        }
         let response = self
-            .get_public_data(
-                "/search/novels/result/new",
-                &[
-                    ("page", page.to_string()),
-                    ("q", query.to_string()),
-                    ("size", size.to_string()),
-                    ("sort", sort.to_string()),
-                    ("searchType", "0".to_string()),
-                ],
-            )
+            .get_public_data("/search/novels/result/new", &params)
             .await?;
         let mut results = Vec::new();
         for (key, kind) in [
@@ -50,7 +52,44 @@ impl AppClient {
         tag_name: &str,
         page: i64,
     ) -> Result<Vec<SearchNovel>, AppApiError> {
-        self.search_page(tag_name, "hot", page, 20).await
+        self.search_page(tag_name, "hot", page, 20, false).await
+    }
+
+    /// 收藏（标记数）排序的标签搜索。
+    pub(crate) async fn search_by_tag_fav(
+        &self,
+        tag_name: &str,
+        page: i64,
+    ) -> Result<Vec<SearchNovel>, AppApiError> {
+        self.search_page(tag_name, "collect", page, 20, false).await
+    }
+
+    /// 已完结标签搜索（热门排序，只取完结作品）。
+    pub(crate) async fn search_finished_by_tag(
+        &self,
+        tag_name: &str,
+        page: i64,
+    ) -> Result<Vec<SearchNovel>, AppApiError> {
+        self.search_page(tag_name, "hot", page, 20, true).await
+    }
+
+    /// 读取系统标签详情（名称与该分类下作品总数）。
+    pub(crate) async fn sys_tag_detail(
+        &self,
+        type_id: i64,
+        sys_tag_id: i64,
+    ) -> Result<SysTagDetail, AppApiError> {
+        let data = self
+            .get_public_data(&format!("/novels/{type_id}/sysTags/{sys_tag_id}"), &[])
+            .await?;
+        Ok(SysTagDetail {
+            tag_name: data
+                .get("tagName")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            novel_count: data.get("novelCount").and_then(Value::as_i64).unwrap_or(0),
+        })
     }
 
     /// 按分类与系统标签编号读取作品列表（官方 App 标签页同款接口）。

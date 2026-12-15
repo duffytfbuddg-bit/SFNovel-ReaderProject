@@ -170,6 +170,16 @@ pub(crate) struct NovelTagRef {
     pub(crate) name: String,
 }
 
+/// 系统标签详情（标签页头部的名称与作品总数）。
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SysTagDetail {
+    /// 标签名称。
+    pub(crate) tag_name: String,
+    /// 该分类下的作品总数。
+    pub(crate) novel_count: i64,
+}
+
 /// 章节选择视图使用的公开作品详细元数据。
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
