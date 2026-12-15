@@ -159,6 +159,17 @@ pub(crate) struct BookCommentReplyPage {
     pub(crate) has_more: bool,
 }
 
+/// 带编号的系统标签引用；编号缺失时只能按名称搜索。
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct NovelTagRef {
+    /// 系统标签编号；旧数据只有名称时缺失。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) id: Option<i64>,
+    /// 标签名称。
+    pub(crate) name: String,
+}
+
 /// 章节选择视图使用的公开作品详细元数据。
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -183,6 +194,12 @@ pub(crate) struct NovelDetail {
     /// 作品标签。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) tags: Option<Vec<String>>,
+    /// 作品分类编号；用于系统标签的作品列表查询。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) type_id: Option<i64>,
+    /// 带编号的标签引用；与 tags 同源，编号可能缺失。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tag_refs: Option<Vec<NovelTagRef>>,
     /// 作品评分。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) score: Option<f64>,

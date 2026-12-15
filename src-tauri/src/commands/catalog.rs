@@ -26,6 +26,19 @@ pub(crate) async fn search_novels(
 }
 
 #[tauri::command]
+/// 按分类与系统标签编号读取作品列表。
+pub(crate) async fn novels_by_tag(
+    app: tauri::AppHandle,
+    type_id: i64,
+    sys_tag_id: i64,
+) -> AppResult<Vec<SearchNovel>> {
+    let (remote, storage) = super::runtime(&app).await?;
+    CatalogService::new(&remote, &storage)
+        .novels_by_tag(type_id, sys_tag_id)
+        .await
+}
+
+#[tauri::command]
 /// 读取首页推荐、分类、排行和最近更新。
 ///
 /// # 参数

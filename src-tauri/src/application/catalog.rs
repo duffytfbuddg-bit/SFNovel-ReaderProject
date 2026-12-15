@@ -50,6 +50,16 @@ impl<'a, R: RemoteGateway, S: LibraryStore> CatalogService<'a, R, S> {
     }
 
     /// 读取首页发现数据。
+    pub(crate) async fn novels_by_tag(
+        &self,
+        type_id: i64,
+        sys_tag_id: i64,
+    ) -> AppResult<Vec<SearchNovel>> {
+        validate_positive_id(type_id, "分类编号")?;
+        validate_positive_id(sys_tag_id, "标签编号")?;
+        self.remote.novels_by_tag(type_id, sys_tag_id).await
+    }
+
     pub(crate) async fn discover(&self, type_id: Option<i64>) -> AppResult<DiscoverFeed> {
         if let Some(type_id) = type_id {
             // `type_id` 是小说分类编号，不是作品编号，校验消息要说明分类。

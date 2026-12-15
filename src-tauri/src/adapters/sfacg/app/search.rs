@@ -32,6 +32,36 @@ impl AppClient {
         }
         Ok(results)
     }
+
+    /// 按分类与系统标签编号读取作品列表（官方 App 标签页同款接口）。
+    pub(crate) async fn novels_by_sys_tag(
+        &self,
+        type_id: i64,
+        sys_tag_id: i64,
+    ) -> Result<Vec<SearchNovel>, AppApiError> {
+        let data = self
+            .get_public_data(
+                &format!("/novels/{type_id}/sysTags/{sys_tag_id}/novels"),
+                &[
+                    ("page", "0".to_string()),
+                    ("size", "20".to_string()),
+                    ("sort", "hot".to_string()),
+                ],
+            )
+            .await?;
+        let items: Vec<Value> = match &data {
+            Value::Array(values) => values.clone(),
+            _ => data
+                .get("novels")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default(),
+        };
+        Ok(items
+            .iter()
+            .filter_map(|item| search_novel(item, "novel"))
+            .collect())
+    }
 }
 
 /// 将搜索或首页接口中的作品对象转换为统一记录。

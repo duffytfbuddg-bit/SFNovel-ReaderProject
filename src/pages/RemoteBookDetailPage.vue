@@ -39,13 +39,14 @@ import RefreshPageButton from "../components/RefreshPageButton.vue";
 import { useBookDiscussions } from "../composables/useBookDiscussions";
 import { useVirtualRows } from "../composables/useVirtualRows";
 import { reportError } from "../composables/useToast";
-import type { BookComment, Chapter, MediaType } from "../types";
+import type { BookComment, Chapter, MediaType, NovelTagRef } from "../types";
 import {
   formatMetric,
   formatSourceDate,
   scoreToneClass,
 } from "../utils/format";
 
+import { useRouter } from "vue-router";
 import { useOnline, usePicker, useRemote, useSearch, useWorkspace } from "../desk";
 
 const online = useOnline();
@@ -53,6 +54,7 @@ const picker = usePicker();
 const remote = useRemote();
 const workspace = useWorkspace();
 const search = useSearch();
+const router = useRouter();
 
 const novel = computed(() => remote.remoteBook.value);
 const mediaTypes: MediaType[] = ["novel", "audio", "comic"];
@@ -325,8 +327,16 @@ const bookFacts = computed(() => {
 function goBack() {
   workspace.back();
 }
-function openTag(tag: string) {
-  search.query.value = tag;
+function openTag(tag: NovelTagRef) {
+  const tid = novel.value?.typeId;
+  if (tag.id != null && tid != null) {
+    void router.push({
+      path: "/tag",
+      query: { tid: String(tid), sid: String(tag.id), name: tag.name },
+    });
+    return;
+  }
+  search.query.value = tag.name;
   void workspace.navigate("discover");
   void search.search();
 }
@@ -511,7 +521,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
             ><span v-if="novel.typeName || novel.bookshelfName">{{
               novel.typeName || novel.bookshelfName
             }}</span
-            ><button v-for="tag in novel.tags || []" :key="tag" type="button" class="tag-link" @click="openTag(tag)">{{ tag }}</button>
+            ><button v-for="tag in novel.tagRefs || []" :key="tag.id ?? tag.name" type="button" class="tag-link" @click="openTag(tag)">{{ tag.name }}</button>
           </div>
           <button
             class="desktop-description-preview"
@@ -706,7 +716,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
           v-if="novel.typeName || novel.bookshelfName"
           class="category-tag"
           >{{ novel.typeName || novel.bookshelfName }}</span
-        ><button v-for="tag in novel.tags || []" :key="tag" type="button" class="tag-link" @click="openTag(tag)">{{ tag }}</button>
+        ><button v-for="tag in novel.tagRefs || []" :key="tag.id ?? tag.name" type="button" class="tag-link" @click="openTag(tag)">{{ tag.name }}</button>
       </section>
       <section class="book-intro" aria-labelledby="book-intro-title">
         <div class="section-title">

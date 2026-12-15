@@ -10,6 +10,8 @@ export type ViewName =
   | "audioPlayer";
 export type ReaderSource = "local" | "online";
 
+export type NovelTagRef = { id?: number | null; name: string };
+
 export type Novel = {
   novelId: number;
   /** Source-specific ID: an album ID for audio and comic ID for comics. */
@@ -28,6 +30,7 @@ export type Novel = {
   isFinish?: boolean;
   typeName?: string;
   tags?: string[];
+  tagRefs?: NovelTagRef[];
   score?: number;
   chapterCount?: number;
   characterCount?: number;

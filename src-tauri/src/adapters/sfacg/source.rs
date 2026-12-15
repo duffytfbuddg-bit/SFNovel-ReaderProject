@@ -240,6 +240,13 @@ impl RemoteGateway for SfSource {
             .map_err(AppError::from)
     }
 
+    async fn novels_by_tag(&self, type_id: i64, sys_tag_id: i64) -> AppResult<Vec<SearchNovel>> {
+        self.app_client
+            .novels_by_sys_tag(type_id, sys_tag_id)
+            .await
+            .map_err(AppError::from)
+    }
+
     async fn discover(&self, type_id: Option<i64>) -> AppResult<DiscoverFeed> {
         self.app_client
             .get_discover_feed(type_id)
