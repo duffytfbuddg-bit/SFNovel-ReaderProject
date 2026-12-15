@@ -386,7 +386,7 @@ const displayChapterParts = computed(() => {
  */
 const verticalParts = computed<ReaderChapterPart[]>(() =>
   translationMode.value === "english"
-    ? displayChapterParts.value.flatMap((part) =>
+    ? displayChapterParts.value.flatMap((part): ReaderChapterPart[] =>
         part.type === "text"
           ? part.value
               .split(/\n{2,}/)
