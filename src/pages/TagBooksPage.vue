@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { invoke } from "@tauri-apps/api/core";
-import { BookOpen, ChevronLeft, LoaderCircle } from "@lucide/vue";
+import { BookOpen, ChevronLeft, LoaderCircle, Plus, X } from "@lucide/vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import NovelCard from "../components/NovelCard.vue";
 import PageFrame from "../components/PageFrame.vue";
 import { usePicker, useRemote, useWorkspace } from "../desk";
-import type { Novel } from "../types";
+import type { Novel, NovelTagRef } from "../types";
 import { formatMonthDay } from "../utils/format";
 
 const PAGE_SIZE = 20;
+const MAX_TAGS = 6;
 type TagSort = "hot" | "new" | "fav" | "finished";
+type CombineMode = "any" | "all";
+type SysTagOption = { id: number; tagName: string; novelCount: number };
 
 const route = useRoute();
 const router = useRouter();
@@ -18,8 +21,22 @@ const workspace = useWorkspace();
 const remote = useRemote();
 const picker = usePicker();
 const typeId = computed(() => Number(route.query.tid));
-const sysTagId = computed(() => Number(route.query.sid));
-const tagName = computed(() => String(route.query.name || ""));
+
+function initialTags(): NovelTagRef[] {
+  const sidRaw = String(route.query.sids || route.query.sid || "");
+  const nameRaw = String(route.query.names || route.query.name || "");
+  const sids = sidRaw
+    .split(",")
+    .map((value) => Number(value))
+    .filter((value) => Number.isFinite(value) && value > 0);
+  const names = nameRaw.split(",");
+  return sids
+    .map((id, index) => ({ id, name: names[index] || "" }))
+    .filter((tag) => tag.name.length > 0);
+}
+
+const tags = ref<NovelTagRef[]>(initialTags());
+const mode = ref<CombineMode>("any");
 const sort = ref<TagSort>("hot");
 const results = ref<Novel[]>([]);
 const tagCount = ref<number | null>(null);
@@ -29,17 +46,36 @@ const loadMoreFailed = ref(false);
 const failed = ref(false);
 const endReached = ref(false);
 const page = ref(0);
+const pickerOpen = ref(false);
+const pickerQuery = ref("");
+const pickerList = ref<SysTagOption[] | null>(null);
+const pickerLoading = ref(false);
+const pickerFailed = ref(false);
 let requestToken = 0;
+
+const heading = computed(() =>
+  tags.value.map((tag) => tag.name).join(mode.value === "all" ? " + " : " / "),
+);
+const tagsKey = computed(() => tags.value.map((tag) => tag.id).join(","));
+const filteredTags = computed(() => {
+  const keyword = pickerQuery.value.trim();
+  const list = pickerList.value || [];
+  return keyword ? list.filter((tag) => tag.tagName.includes(keyword)) : list;
+});
 
 function novelKey(novel: Novel) {
   return `${novel.novelId}-${novel.bookshelfType || "novel"}`;
 }
 
 async function loadTagCount() {
+  if (tags.value.length !== 1 || tags.value[0].id == null) {
+    tagCount.value = null;
+    return;
+  }
   try {
     const detail = await invoke<{ tagName: string; novelCount: number }>("sys_tag_detail", {
       typeId: typeId.value,
-      sysTagId: sysTagId.value,
+      sysTagId: tags.value[0].id,
     });
     tagCount.value = detail.novelCount;
   } catch {
@@ -54,11 +90,16 @@ async function loadFirst() {
   endReached.value = false;
   page.value = 0;
   results.value = [];
+  if (!tags.value.length) {
+    loading.value = false;
+    endReached.value = true;
+    return;
+  }
   try {
     const items = await invoke<Novel[]>("novels_by_tag", {
       typeId: typeId.value,
-      sysTagId: sysTagId.value,
-      tagName: tagName.value,
+      tags: tags.value.map((tag) => ({ id: tag.id, name: tag.name })),
+      mode: mode.value,
       sort: sort.value,
       page: 0,
     });
@@ -81,8 +122,8 @@ async function loadMore() {
     const next = page.value + 1;
     const items = await invoke<Novel[]>("novels_by_tag", {
       typeId: typeId.value,
-      sysTagId: sysTagId.value,
-      tagName: tagName.value,
+      tags: tags.value.map((tag) => ({ id: tag.id, name: tag.name })),
+      mode: mode.value,
       sort: sort.value,
       page: next,
     });
@@ -110,6 +151,48 @@ function setSort(next: TagSort) {
   void loadFirst();
 }
 
+function setMode(next: CombineMode) {
+  mode.value = next;
+}
+
+function removeTag(id: number | null | undefined) {
+  if (tags.value.length <= 1) return;
+  tags.value = tags.value.filter((tag) => tag.id !== id);
+}
+
+function isSelected(id: number) {
+  return tags.value.some((tag) => tag.id === id);
+}
+
+function toggleTag(option: SysTagOption) {
+  if (isSelected(option.id)) {
+    removeTag(option.id);
+    return;
+  }
+  if (tags.value.length >= MAX_TAGS) return;
+  tags.value = [...tags.value, { id: option.id, name: option.tagName }];
+}
+
+async function loadPickerTags() {
+  if (pickerList.value || pickerLoading.value) return;
+  pickerLoading.value = true;
+  pickerFailed.value = false;
+  try {
+    pickerList.value = await invoke<SysTagOption[]>("sys_tag_list", {
+      typeId: typeId.value,
+    });
+  } catch {
+    pickerFailed.value = true;
+  } finally {
+    pickerLoading.value = false;
+  }
+}
+
+function openPicker() {
+  pickerOpen.value = true;
+  void loadPickerTags();
+}
+
 function goBack() {
   if (window.history.length > 1) {
     router.back();
@@ -118,7 +201,7 @@ function goBack() {
   }
 }
 
-watch([typeId, sysTagId], () => {
+watch([typeId, tagsKey, mode], () => {
   void loadFirst();
   void loadTagCount();
 });
@@ -136,9 +219,75 @@ onMounted(() => {
         <button type="button" class="back-button" title="Back" @click="goBack">
           <ChevronLeft :size="20" /><span>Back</span>
         </button>
-        <h1>{{ tagName }}</h1>
-        <span v-if="tagCount != null" class="tag-count">{{ tagCount.toLocaleString("en-US") }} works</span>
+        <h1>{{ heading }}</h1>
+        <span v-if="tagCount != null && tags.length === 1" class="tag-count">{{ tagCount.toLocaleString("en-US") }} works</span>
       </header>
+      <div class="tag-tools">
+        <div class="selected-tags">
+          <span v-for="tag in tags" :key="tag.id ?? tag.name" class="tag-chip">
+            {{ tag.name }}
+            <button
+              v-if="tags.length > 1"
+              type="button"
+              class="tag-remove"
+              :aria-label="`Remove ${tag.name}`"
+              @click="removeTag(tag.id)"
+            >
+              <X :size="12" />
+            </button>
+          </span>
+          <button type="button" class="add-tag-button" @click="openPicker">
+            <Plus :size="14" />Add tag
+          </button>
+        </div>
+        <div v-if="tags.length > 1" class="mode-options" role="group" aria-label="Combine mode">
+          <button
+            type="button"
+            :class="{ active: mode === 'any' }"
+            :aria-pressed="mode === 'any'"
+            @click="setMode('any')"
+          >
+            Any
+          </button>
+          <button
+            type="button"
+            :class="{ active: mode === 'all' }"
+            :aria-pressed="mode === 'all'"
+            @click="setMode('all')"
+          >
+            All
+          </button>
+        </div>
+      </div>
+      <section v-if="pickerOpen" class="tag-picker">
+        <div class="picker-tools">
+          <input
+            v-model="pickerQuery"
+            type="search"
+            placeholder="Filter tags"
+            aria-label="Filter tags"
+          />
+          <button type="button" class="retry-button" @click="pickerOpen = false">Done</button>
+        </div>
+        <p v-if="pickerLoading" class="picker-state">Loading</p>
+        <div v-else-if="pickerFailed" class="picker-state">
+          <span>Loading failed</span>
+          <button type="button" class="retry-button" @click="loadPickerTags">Retry</button>
+        </div>
+        <div v-else class="picker-list">
+          <button
+            v-for="tag in filteredTags"
+            :key="tag.id"
+            type="button"
+            class="picker-row"
+            :class="{ selected: isSelected(tag.id) }"
+            @click="toggleTag(tag)"
+          >
+            <span>{{ tag.tagName }}</span>
+            <span class="picker-count">{{ tag.novelCount.toLocaleString("en-US") }}</span>
+          </button>
+        </div>
+      </section>
       <div class="sort-tabs" role="group" aria-label="Sort">
         <button
           type="button"
@@ -267,6 +416,141 @@ onMounted(() => {
   color: #a28e82;
   font-size: 13px;
 }
+.tag-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.selected-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px 5px 10px;
+  border-radius: 999px;
+  color: #483f39;
+  background: #f4f4f4;
+  font-size: 12px;
+}
+.tag-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #8e7669;
+  background: transparent;
+  cursor: pointer;
+}
+.tag-remove:hover {
+  color: #fff;
+  background: #e18760;
+}
+.add-tag-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border: 1px dashed #e7bda9;
+  border-radius: 999px;
+  color: #8d5948;
+  background: #fffaf6;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.mode-options {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 253, 250, 0.86);
+}
+.mode-options button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  color: #8e7669;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.mode-options button.active {
+  color: #fff;
+  background: #e18760;
+}
+.tag-picker {
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid #efe6dd;
+  border-radius: 14px;
+  background: rgba(255, 253, 250, 0.86);
+}
+.picker-tools {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.picker-tools input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid #e8d9ce;
+  border-radius: 10px;
+  color: #453a34;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+.picker-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.picker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #efe6dd;
+  border-radius: 10px;
+  color: #483f39;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.picker-row.selected {
+  border-color: #e18760;
+  background: #fff3ec;
+  color: #a9573c;
+}
+.picker-count {
+  color: #a28e82;
+  font-size: 12px;
+}
+.picker-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  color: #766960;
+}
 .sort-tabs {
   display: flex;
   gap: 28px;
@@ -322,7 +606,8 @@ onMounted(() => {
   .tag-page {
     padding: 0 12px 24px;
   }
-  .novel-grid {
+  .novel-grid,
+  .picker-list {
     grid-template-columns: minmax(0, 1fr);
   }
 }
