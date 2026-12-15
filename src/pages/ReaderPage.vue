@@ -404,6 +404,7 @@ function readerStyle(): ReaderStyle {
     fontSize: fontSize.value,
     lineHeight: lineHeight.value,
     color: root.getPropertyValue("--ink").trim() || "#553b37",
+    paragraphGap: translationMode.value === "english" ? Math.round(fontSize.value * 0.9) : 0,
     background: root.getPropertyValue("--background-color").trim() || "#fcede6",
     padding: mobile
       ? {
@@ -813,6 +814,7 @@ onBeforeUnmount(() => {
       <div
         v-if="displayMode === 'vertical'"
         class="chapter-content"
+        :class="{ 'english-paragraphs': translationMode === 'english' }"
         :style="{ fontSize: `${fontSize}px`, lineHeight }"
       >
         <h1 class="chapter-title" data-translation-skip>{{ displayChapterTitle }}</h1>
@@ -1163,6 +1165,13 @@ onBeforeUnmount(() => {
 .chapter-text {
   margin: 0;
   white-space: pre-wrap;
+}
+/* English paragraphs need visible separation; Chinese reads fine without it. */
+.english-paragraphs .chapter-text {
+  margin-bottom: 1em;
+}
+.english-paragraphs .chapter-text:last-of-type {
+  margin-bottom: 0;
 }
 .chapter-image {
   display: block;

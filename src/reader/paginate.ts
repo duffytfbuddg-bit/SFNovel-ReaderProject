@@ -57,6 +57,7 @@ export function paginateText(options: PaginateOptions): ReaderPage[] {
   const headingMargin = style.fontSize * HEADING_MARGIN_RATIO;
   const imageMargin = style.fontSize * IMAGE_MARGIN_RATIO;
   const { padding } = style;
+  const paragraphGap = style.paragraphGap ?? 0;
   const contentWidth = Math.max(1, viewport.width - padding.left - padding.right);
   const contentHeight = Math.max(
     1,
@@ -98,7 +99,7 @@ export function paginateText(options: PaginateOptions): ReaderPage[] {
   }
   cursor += headingMargin;
 
-  for (const part of parts) {
+  for (const [partIndex, part] of parts.entries()) {
     if (part.type === "text") {
       const lines = wrapParagraph(ctx, part.value, contentWidth, bodyFont);
       for (const line of lines) {
@@ -113,6 +114,7 @@ export function paginateText(options: PaginateOptions): ReaderPage[] {
         });
         cursor += lineHeight;
       }
+      if (paragraphGap > 0 && partIndex < parts.length - 1) cursor += paragraphGap;
       continue;
     }
 

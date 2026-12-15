@@ -23,6 +23,8 @@ export interface ReaderStyle {
   lineHeight: number;
   /** 正文颜色。 */
   color: string;
+  /** 段落间距（每段末尾额外留白，像素）。未设置视为 0。 */
+  paragraphGap?: number;
   /** 页面背景色。 */
   background: string;
   /** 正文区域四边内边距。 */
