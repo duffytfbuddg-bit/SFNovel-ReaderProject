@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { invoke } from "@tauri-apps/api/core";
 import { BookOpen, ChevronLeft, LoaderCircle } from "@lucide/vue";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import NovelCard from "../components/NovelCard.vue";
 import PageFrame from "../components/PageFrame.vue";
@@ -28,9 +28,7 @@ const loadMoreFailed = ref(false);
 const failed = ref(false);
 const endReached = ref(false);
 const page = ref(0);
-const sentinel = ref<HTMLElement>();
 let requestToken = 0;
-let observer: IntersectionObserver | undefined;
 
 function novelKey(novel: Novel) {
   return `${novel.novelId}-${novel.bookshelfType || "novel"}`;
@@ -109,18 +107,7 @@ function goBack() {
 
 watch([typeId, sysTagId], () => void loadFirst());
 
-onMounted(() => {
-  void loadFirst();
-  observer = new IntersectionObserver(
-    (entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) void loadMore();
-    },
-    { threshold: 0.1 },
-  );
-  if (sentinel.value) observer.observe(sentinel.value);
-});
-
-onBeforeUnmount(() => observer?.disconnect());
+onMounted(() => void loadFirst());
 </script>
 
 <template>
@@ -175,7 +162,7 @@ onBeforeUnmount(() => observer?.disconnect());
             @detail="remote.openRemoteBookDetail"
           />
         </div>
-        <div ref="sentinel" class="load-more">
+        <div class="load-more">
           <span v-if="loadingMore" class="load-more-state">
             <LoaderCircle class="spin" :size="18" />Loading
           </span>
@@ -187,7 +174,15 @@ onBeforeUnmount(() => observer?.disconnect());
           >
             Retry
           </button>
-          <span v-else-if="endReached" class="load-more-state">No more works</span>
+          <button
+            v-else-if="!endReached"
+            type="button"
+            class="retry-button"
+            @click="loadMore"
+          >
+            Load more
+          </button>
+          <span v-else class="load-more-state">No more works</span>
         </div>
       </template>
     </main>
