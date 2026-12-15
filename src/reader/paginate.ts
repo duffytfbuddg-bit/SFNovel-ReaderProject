@@ -99,24 +99,42 @@ export function paginateText(options: PaginateOptions): ReaderPage[] {
   }
   cursor += headingMargin;
 
-  for (const [partIndex, part] of parts.entries()) {
+  for (const part of parts) {
     if (part.type === "text") {
-      const lines = wrapParagraph(ctx, part.value, contentWidth, bodyFont);
-      for (const line of lines) {
-        ensureRoom(lineHeight);
-        items.push({
-          type: "text",
-          text: line,
-          x: padding.left,
-          y: padding.top + cursor,
-          font: bodyFont,
-          color: style.color,
-        });
-        cursor += lineHeight;
-        // 空行即段落分隔：在英文模式下额外加段落间距（见 ReaderStyle.paragraphGap）。
-        if (line === "" && paragraphGap > 0) cursor += paragraphGap;
+      if (paragraphGap > 0) {
+        // 英文模式：每个逻辑行即一个段落，段后加段落间距；空行跳过，
+        // 避免段落分隔退化成与普通行距相同的空白行。
+        for (const logicalLine of part.value.split(/\r?\n/)) {
+          if (logicalLine === "") continue;
+          for (const line of wrapLine(ctx, logicalLine, contentWidth, bodyFont)) {
+            ensureRoom(lineHeight);
+            items.push({
+              type: "text",
+              text: line,
+              x: padding.left,
+              y: padding.top + cursor,
+              font: bodyFont,
+              color: style.color,
+            });
+            cursor += lineHeight;
+          }
+          cursor += paragraphGap;
+        }
+      } else {
+        const lines = wrapParagraph(ctx, part.value, contentWidth, bodyFont);
+        for (const line of lines) {
+          ensureRoom(lineHeight);
+          items.push({
+            type: "text",
+            text: line,
+            x: padding.left,
+            y: padding.top + cursor,
+            font: bodyFont,
+            color: style.color,
+          });
+          cursor += lineHeight;
+        }
       }
-      if (paragraphGap > 0 && partIndex < parts.length - 1) cursor += paragraphGap;
       continue;
     }
 

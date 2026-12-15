@@ -389,7 +389,7 @@ const verticalParts = computed<ReaderChapterPart[]>(() =>
     ? displayChapterParts.value.flatMap((part): ReaderChapterPart[] =>
         part.type === "text"
           ? part.value
-              .split(/\n{2,}/)
+              .split(/\r?\n+/)
               .filter((value) => value.trim().length > 0)
               .map((value) => ({ type: "text" as const, value }))
           : [part],
