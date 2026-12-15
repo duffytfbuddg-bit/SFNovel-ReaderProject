@@ -113,6 +113,8 @@ export function paginateText(options: PaginateOptions): ReaderPage[] {
           color: style.color,
         });
         cursor += lineHeight;
+        // 空行即段落分隔：在英文模式下额外加段落间距（见 ReaderStyle.paragraphGap）。
+        if (line === "" && paragraphGap > 0) cursor += paragraphGap;
       }
       if (paragraphGap > 0 && partIndex < parts.length - 1) cursor += paragraphGap;
       continue;

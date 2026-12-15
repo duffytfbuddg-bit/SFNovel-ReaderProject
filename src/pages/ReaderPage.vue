@@ -380,6 +380,24 @@ const displayChapterParts = computed(() => {
 });
 
 /**
+ * 纵向模式的段落列表。英文模式下把段落拆成独立块，
+ * 这样段落间距（CSS margin）能真正作用于每段之间；
+ * 原文/双语保持整段一块，内部换行由 pre-wrap 呈现。
+ */
+const verticalParts = computed<ReaderChapterPart[]>(() =>
+  translationMode.value === "english"
+    ? displayChapterParts.value.flatMap((part) =>
+        part.type === "text"
+          ? part.value
+              .split(/\n{2,}/)
+              .filter((value) => value.trim().length > 0)
+              .map((value) => ({ type: "text" as const, value }))
+          : [part],
+      )
+    : displayChapterParts.value,
+);
+
+/**
  * 读取安全区尺寸。canvas 无法直接使用 CSS 的 env()，
  * 故通过一个临时探针元素间接测量；仅在重新分页时调用，开销可忽略。
  */
@@ -404,7 +422,10 @@ function readerStyle(): ReaderStyle {
     fontSize: fontSize.value,
     lineHeight: lineHeight.value,
     color: root.getPropertyValue("--ink").trim() || "#553b37",
-    paragraphGap: translationMode.value === "english" ? Math.round(fontSize.value * 0.9) : 0,
+    paragraphGap:
+      translationMode.value === "english"
+        ? Math.round(fontSize.value * lineHeight.value * 1.2)
+        : 0,
     background: root.getPropertyValue("--background-color").trim() || "#fcede6",
     padding: mobile
       ? {
@@ -818,7 +839,7 @@ onBeforeUnmount(() => {
         :style="{ fontSize: `${fontSize}px`, lineHeight }"
       >
         <h1 class="chapter-title" data-translation-skip>{{ displayChapterTitle }}</h1>
-        <template v-for="(part, index) in displayChapterParts" :key="index">
+        <template v-for="(part, index) in verticalParts" :key="index">
           <img
             v-if="part.type === 'image'"
             class="chapter-image"
@@ -1168,7 +1189,7 @@ onBeforeUnmount(() => {
 }
 /* English paragraphs need visible separation; Chinese reads fine without it. */
 .english-paragraphs .chapter-text {
-  margin-bottom: 1em;
+  margin-bottom: 2em;
 }
 .english-paragraphs .chapter-text:last-of-type {
   margin-bottom: 0;
