@@ -9,7 +9,6 @@ import { usePicker, useRemote, useWorkspace } from "../desk";
 import type { Novel, NovelTagRef } from "../types";
 import { formatMonthDay } from "../utils/format";
 
-const PAGE_SIZE = 20;
 const MAX_TAGS = 6;
 type TagSort = "hot" | "new" | "fav" | "finished";
 type CombineMode = "any" | "all";
@@ -105,7 +104,7 @@ async function loadFirst() {
     });
     if (token !== requestToken) return;
     results.value = items;
-    if (items.length < PAGE_SIZE) endReached.value = true;
+    if (items.length === 0) endReached.value = true;
   } catch {
     if (token === requestToken) failed.value = true;
   } finally {
@@ -137,7 +136,7 @@ async function loadMore() {
         results.value.push(item);
       }
     }
-    if (items.length < PAGE_SIZE) endReached.value = true;
+    if (items.length === 0) endReached.value = true;
   } catch {
     if (token === requestToken) loadMoreFailed.value = true;
   } finally {

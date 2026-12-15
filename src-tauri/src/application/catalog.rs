@@ -105,64 +105,80 @@ impl<'a, R: RemoteGateway, S: LibraryStore> CatalogService<'a, R, S> {
                 .novels_by_tag(type_id, tag.id, &tag.name, sort, page, PAGE_SIZE)
                 .await;
         }
-        let mut per_tag: Vec<Vec<SearchNovel>> = Vec::with_capacity(tags.len());
-        for tag in tags {
-            let mut items = Vec::new();
-            for fetch_page in 0..(FETCH_DEPTH / FETCH_SIZE) {
+        let combine = |per_tag: &[Vec<SearchNovel>]| -> Vec<SearchNovel> {
+            let key_of =
+                |item: &SearchNovel| (item.novel_id, item.bookshelf_type.clone().unwrap_or_default());
+            let mut merged: Vec<SearchNovel> = Vec::new();
+            if mode == "all" {
+                let mut counts: std::collections::HashMap<(i64, String), usize> =
+                    std::collections::HashMap::new();
+                let mut representative: std::collections::HashMap<(i64, String), SearchNovel> =
+                    std::collections::HashMap::new();
+                for list in per_tag {
+                    let mut seen_in_list = std::collections::HashSet::new();
+                    for item in list {
+                        let k = key_of(item);
+                        representative.entry(k.clone()).or_insert_with(|| item.clone());
+                        if seen_in_list.insert(k.clone()) {
+                            *counts.entry(k).or_insert(0) += 1;
+                        }
+                    }
+                }
+                for (k, count) in counts {
+                    if count == per_tag.len() {
+                        if let Some(item) = representative.remove(&k) {
+                            merged.push(item);
+                        }
+                    }
+                }
+            } else {
+                let mut seen = std::collections::HashSet::new();
+                for list in per_tag {
+                    for item in list {
+                        if seen.insert(key_of(item)) {
+                            merged.push(item.clone());
+                        }
+                    }
+                }
+            }
+            merged.sort_by(|a, b| {
+                let ord = match sort {
+                    "new" => b.last_update_time.cmp(&a.last_update_time),
+                    "fav" => b.mark_count.unwrap_or(0).cmp(&a.mark_count.unwrap_or(0)),
+                    _ => b.view_count.unwrap_or(0).cmp(&a.view_count.unwrap_or(0)),
+                };
+                ord.then_with(|| b.novel_id.cmp(&a.novel_id))
+            });
+            merged
+        };
+        // Adaptive scan: keep fetching per-tag pages until the combined
+        // result can fill the requested page or every list is exhausted.
+        // (Search endpoints return ~19 items/page regardless of size, so
+        // exhaustion is an empty chunk, not a short one.)
+        let needed = ((page + 1) * PAGE_SIZE) as usize;
+        let mut per_tag: Vec<Vec<SearchNovel>> = tags.iter().map(|_| Vec::new()).collect();
+        let mut exhausted = vec![false; tags.len()];
+        let mut fetch_pages = vec![0i64; tags.len()];
+        for _round in 0..16 {
+            for (idx, tag) in tags.iter().enumerate() {
+                if exhausted[idx] {
+                    continue;
+                }
                 let chunk = self
                     .remote
-                    .novels_by_tag(type_id, tag.id, &tag.name, sort, fetch_page, FETCH_SIZE)
+                    .novels_by_tag(type_id, tag.id, &tag.name, sort, fetch_pages[idx], FETCH_SIZE)
                     .await?;
-                let exhausted = chunk.len() < FETCH_SIZE as usize;
-                items.extend(chunk);
-                if exhausted {
-                    break;
+                fetch_pages[idx] += 1;
+                if chunk.is_empty() {
+                    exhausted[idx] = true;
                 }
+                per_tag[idx].extend(chunk);
             }
-            per_tag.push(items);
-        }
-        let key_of = |item: &SearchNovel| (item.novel_id, item.bookshelf_type.clone().unwrap_or_default());
-        let mut merged: Vec<SearchNovel> = Vec::new();
-        if mode == "all" {
-            let mut counts: std::collections::HashMap<(i64, String), usize> =
-                std::collections::HashMap::new();
-            let mut representative: std::collections::HashMap<(i64, String), SearchNovel> =
-                std::collections::HashMap::new();
-            for list in &per_tag {
-                let mut seen_in_list = std::collections::HashSet::new();
-                for item in list {
-                    let k = key_of(item);
-                    representative.entry(k.clone()).or_insert_with(|| item.clone());
-                    if seen_in_list.insert(k.clone()) {
-                        *counts.entry(k).or_insert(0) += 1;
-                    }
-                }
-            }
-            for (k, count) in counts {
-                if count == per_tag.len() {
-                    if let Some(item) = representative.remove(&k) {
-                        merged.push(item);
-                    }
-                }
-            }
-        } else {
-            let mut seen = std::collections::HashSet::new();
-            for list in &per_tag {
-                for item in list {
-                    if seen.insert(key_of(item)) {
-                        merged.push(item.clone());
-                    }
-                }
+            if exhausted.iter().all(|&done| done) || combine(&per_tag).len() >= needed {
+                break;
             }
         }
-        merged.sort_by(|a, b| {
-            let ord = match sort {
-                "new" => b.last_update_time.cmp(&a.last_update_time),
-                "fav" => b.mark_count.unwrap_or(0).cmp(&a.mark_count.unwrap_or(0)),
-                _ => b.view_count.unwrap_or(0).cmp(&a.view_count.unwrap_or(0)),
-            };
-            ord.then_with(|| b.novel_id.cmp(&a.novel_id))
-        });
+        let merged = combine(&per_tag);
         let start = (page * PAGE_SIZE) as usize;
         if start >= merged.len() {
             return Ok(Vec::new());
