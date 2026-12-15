@@ -27,7 +27,9 @@ pub(crate) trait RemoteGateway: Send + Sync {
     async fn search(&self, query: &str) -> AppResult<Vec<SearchNovel>>;
     /// 读取系统标签详情（名称与作品总数）。
     async fn sys_tag_detail(&self, type_id: i64, sys_tag_id: i64) -> AppResult<crate::domain::catalog::SysTagDetail>;
-    /// 按分类编号与系统标签编号读取作品列表。
+    /// 读取分类下的系统标签列表。
+    async fn sys_tag_list(&self, type_id: i64) -> AppResult<Vec<crate::domain::catalog::SysTagDetail>>;
+    /// 按单个系统标签读取作品列表；组合（多标签合并/交集）在服务层完成。
     async fn novels_by_tag(
         &self,
         type_id: i64,
@@ -35,6 +37,7 @@ pub(crate) trait RemoteGateway: Send + Sync {
         tag_name: &str,
         sort: &str,
         page: i64,
+        size: i64,
     ) -> AppResult<Vec<SearchNovel>>;
     /// 读取首页推荐、排行、最近更新与分类。
     async fn discover(&self, type_id: Option<i64>) -> AppResult<DiscoverFeed>;

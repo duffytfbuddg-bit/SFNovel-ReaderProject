@@ -247,6 +247,13 @@ impl RemoteGateway for SfSource {
             .map_err(AppError::from)
     }
 
+    async fn sys_tag_list(&self, type_id: i64) -> AppResult<Vec<crate::domain::catalog::SysTagDetail>> {
+        self.app_client
+            .sys_tag_list(type_id)
+            .await
+            .map_err(AppError::from)
+    }
+
     async fn novels_by_tag(
         &self,
         type_id: i64,
@@ -254,25 +261,26 @@ impl RemoteGateway for SfSource {
         tag_name: &str,
         sort: &str,
         page: i64,
+        size: i64,
     ) -> AppResult<Vec<SearchNovel>> {
         if sort == "hot" {
             self.app_client
-                .search_by_tag_hot(tag_name, page)
+                .search_by_tag_hot(tag_name, page, size)
                 .await
                 .map_err(AppError::from)
         } else if sort == "fav" {
             self.app_client
-                .search_by_tag_fav(tag_name, page)
+                .search_by_tag_fav(tag_name, page, size)
                 .await
                 .map_err(AppError::from)
         } else if sort == "finished" {
             self.app_client
-                .search_finished_by_tag(tag_name, page)
+                .search_finished_by_tag(tag_name, page, size)
                 .await
                 .map_err(AppError::from)
         } else {
             self.app_client
-                .novels_by_sys_tag(type_id, sys_tag_id, page)
+                .novels_by_sys_tag(type_id, sys_tag_id, page, size)
                 .await
                 .map_err(AppError::from)
         }

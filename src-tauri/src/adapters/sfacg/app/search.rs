@@ -2,6 +2,7 @@ use super::error::AppApiError;
 use super::parsing::{json_bool_field, json_i64_field, json_text_field, parse_tags};
 use super::AppClient;
 use crate::domain::catalog::{SearchNovel, SysTagDetail};
+use serde::Deserialize;
 use serde_json::Value;
 
 impl AppClient {
@@ -11,6 +12,35 @@ impl AppClient {
     }
 
     /// 分页搜索；sort 可选 hot（浏览量）/ update（更新时间），其余值即默认综合排序。
+    /// 读取某分类下的系统标签列表（标签页选择器用）。
+    pub(crate) async fn sys_tag_list(
+        &self,
+        type_id: i64,
+    ) -> Result<Vec<SysTagDetail>, AppApiError> {
+        let data = self
+            .get_public_data(&format!("/novels/{type_id}/sysTags"), &[])
+            .await?;
+        let items = match &data {
+            Value::Array(values) => values.clone(),
+            _ => Vec::new(),
+        };
+        Ok(items
+            .iter()
+            .filter_map(|item| {
+                let id = item.get("sysTagId").and_then(Value::as_i64).filter(|id| *id > 0)?;
+                Some(SysTagDetail {
+                    id,
+                    tag_name: item
+                        .get("tagName")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_string(),
+                    novel_count: item.get("novelCount").and_then(Value::as_i64).unwrap_or(0),
+                })
+            })
+            .collect())
+    }
+
     pub(crate) async fn search_page(
         &self,
         query: &str,
@@ -51,8 +81,9 @@ impl AppClient {
         &self,
         tag_name: &str,
         page: i64,
+        size: i64,
     ) -> Result<Vec<SearchNovel>, AppApiError> {
-        self.search_page(tag_name, "hot", page, 20, false).await
+        self.search_page(tag_name, "hot", page, size, false).await
     }
 
     /// 收藏（标记数）排序的标签搜索。
@@ -60,8 +91,9 @@ impl AppClient {
         &self,
         tag_name: &str,
         page: i64,
+        size: i64,
     ) -> Result<Vec<SearchNovel>, AppApiError> {
-        self.search_page(tag_name, "collect", page, 20, false).await
+        self.search_page(tag_name, "collect", page, size, false).await
     }
 
     /// 已完结标签搜索（热门排序，只取完结作品）。
@@ -69,8 +101,9 @@ impl AppClient {
         &self,
         tag_name: &str,
         page: i64,
+        size: i64,
     ) -> Result<Vec<SearchNovel>, AppApiError> {
-        self.search_page(tag_name, "hot", page, 20, true).await
+        self.search_page(tag_name, "hot", page, size, true).await
     }
 
     /// 读取系统标签详情（名称与该分类下作品总数）。
@@ -83,6 +116,7 @@ impl AppClient {
             .get_public_data(&format!("/novels/{type_id}/sysTags/{sys_tag_id}"), &[])
             .await?;
         Ok(SysTagDetail {
+            id: sys_tag_id,
             tag_name: data
                 .get("tagName")
                 .and_then(Value::as_str)
@@ -98,13 +132,14 @@ impl AppClient {
         type_id: i64,
         sys_tag_id: i64,
         page: i64,
+        size: i64,
     ) -> Result<Vec<SearchNovel>, AppApiError> {
         let data = self
             .get_public_data(
                 &format!("/novels/{type_id}/sysTags/{sys_tag_id}/novels"),
                 &[
                     ("page", page.to_string()),
-                    ("size", "20".to_string()),
+                    ("size", size.to_string()),
                 ],
             )
             .await?;

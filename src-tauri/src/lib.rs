@@ -181,6 +181,7 @@ pub fn run() {
             commands::catalog::search_novels,
             commands::catalog::novels_by_tag,
             commands::catalog::sys_tag_detail,
+            commands::catalog::sys_tag_list,
             commands::catalog::get_discover_feed,
             commands::catalog::get_book_comments,
             commands::catalog::get_comment_replies,

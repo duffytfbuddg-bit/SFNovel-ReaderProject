@@ -170,10 +170,22 @@ pub(crate) struct NovelTagRef {
     pub(crate) name: String,
 }
 
+/// 标签页组合选择中的一个系统标签。
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TagSelection {
+    /// 系统标签编号。
+    pub(crate) id: i64,
+    /// 标签名称。
+    pub(crate) name: String,
+}
+
 /// 系统标签详情（标签页头部的名称与作品总数）。
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SysTagDetail {
+    /// 系统标签编号。
+    pub(crate) id: i64,
     /// 标签名称。
     pub(crate) tag_name: String,
     /// 该分类下的作品总数。

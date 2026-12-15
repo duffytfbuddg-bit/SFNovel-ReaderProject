@@ -60,35 +60,114 @@ impl<'a, R: RemoteGateway, S: LibraryStore> CatalogService<'a, R, S> {
         self.remote.sys_tag_detail(type_id, sys_tag_id).await
     }
 
+    pub(crate) async fn sys_tag_list(
+        &self,
+        type_id: i64,
+    ) -> AppResult<Vec<crate::domain::catalog::SysTagDetail>> {
+        validate_positive_id(type_id, "分类编号")?;
+        self.remote.sys_tag_list(type_id).await
+    }
+
     pub(crate) async fn novels_by_tag(
         &self,
         type_id: i64,
-        sys_tag_id: i64,
-        tag_name: &str,
+        tags: &[crate::domain::catalog::TagSelection],
+        mode: &str,
         sort: &str,
         page: i64,
     ) -> AppResult<Vec<SearchNovel>> {
+        const PAGE_SIZE: i64 = 20;
+        const FETCH_SIZE: i64 = 50;
+        const FETCH_DEPTH: i64 = 200;
         validate_positive_id(type_id, "分类编号")?;
-        validate_positive_id(sys_tag_id, "标签编号")?;
+        if tags.is_empty() || tags.len() > 6 {
+            return Err(AppError::invalid_input("标签数量无效"));
+        }
         if page < 0 {
             return Err(AppError::invalid_input("页码无效"));
         }
-        match sort {
-            "new" => self.remote.novels_by_tag(type_id, sys_tag_id, tag_name, sort, page).await,
-            "fav" | "finished" => {
-                if tag_name.trim().is_empty() {
-                    return Err(AppError::invalid_input("标签名称无效"));
-                }
-                self.remote.novels_by_tag(type_id, sys_tag_id, tag_name, sort, page).await
-            }
-            "hot" => {
-                if tag_name.trim().is_empty() {
-                    return Err(AppError::invalid_input("标签名称无效"));
-                }
-                self.remote.novels_by_tag(type_id, sys_tag_id, tag_name, sort, page).await
-            }
-            _ => Err(AppError::invalid_input("排序方式无效")),
+        if !matches!(mode, "any" | "all") {
+            return Err(AppError::invalid_input("组合方式无效"));
         }
+        if !matches!(sort, "hot" | "new" | "fav" | "finished") {
+            return Err(AppError::invalid_input("排序方式无效"));
+        }
+        for tag in tags {
+            validate_positive_id(tag.id, "标签编号")?;
+            if tag.name.trim().is_empty() || tag.name.chars().count() > 100 {
+                return Err(AppError::invalid_input("标签名称无效"));
+            }
+        }
+        if tags.len() == 1 {
+            let tag = &tags[0];
+            return self
+                .remote
+                .novels_by_tag(type_id, tag.id, &tag.name, sort, page, PAGE_SIZE)
+                .await;
+        }
+        let mut per_tag: Vec<Vec<SearchNovel>> = Vec::with_capacity(tags.len());
+        for tag in tags {
+            let mut items = Vec::new();
+            for fetch_page in 0..(FETCH_DEPTH / FETCH_SIZE) {
+                let chunk = self
+                    .remote
+                    .novels_by_tag(type_id, tag.id, &tag.name, sort, fetch_page, FETCH_SIZE)
+                    .await?;
+                let exhausted = chunk.len() < FETCH_SIZE as usize;
+                items.extend(chunk);
+                if exhausted {
+                    break;
+                }
+            }
+            per_tag.push(items);
+        }
+        let key_of = |item: &SearchNovel| (item.novel_id, item.bookshelf_type.clone().unwrap_or_default());
+        let mut merged: Vec<SearchNovel> = Vec::new();
+        if mode == "all" {
+            let mut counts: std::collections::HashMap<(i64, String), usize> =
+                std::collections::HashMap::new();
+            let mut representative: std::collections::HashMap<(i64, String), SearchNovel> =
+                std::collections::HashMap::new();
+            for list in &per_tag {
+                let mut seen_in_list = std::collections::HashSet::new();
+                for item in list {
+                    let k = key_of(item);
+                    representative.entry(k.clone()).or_insert_with(|| item.clone());
+                    if seen_in_list.insert(k.clone()) {
+                        *counts.entry(k).or_insert(0) += 1;
+                    }
+                }
+            }
+            for (k, count) in counts {
+                if count == per_tag.len() {
+                    if let Some(item) = representative.remove(&k) {
+                        merged.push(item);
+                    }
+                }
+            }
+        } else {
+            let mut seen = std::collections::HashSet::new();
+            for list in &per_tag {
+                for item in list {
+                    if seen.insert(key_of(item)) {
+                        merged.push(item.clone());
+                    }
+                }
+            }
+        }
+        merged.sort_by(|a, b| {
+            let ord = match sort {
+                "new" => b.last_update_time.cmp(&a.last_update_time),
+                "fav" => b.mark_count.unwrap_or(0).cmp(&a.mark_count.unwrap_or(0)),
+                _ => b.view_count.unwrap_or(0).cmp(&a.view_count.unwrap_or(0)),
+            };
+            ord.then_with(|| b.novel_id.cmp(&a.novel_id))
+        });
+        let start = (page * PAGE_SIZE) as usize;
+        if start >= merged.len() {
+            return Ok(Vec::new());
+        }
+        Ok(merged.into_iter().skip(start).take(PAGE_SIZE as usize).collect())
     }
 
     pub(crate) async fn discover(&self, type_id: Option<i64>) -> AppResult<DiscoverFeed> {

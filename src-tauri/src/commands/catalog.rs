@@ -30,14 +30,26 @@ pub(crate) async fn search_novels(
 pub(crate) async fn novels_by_tag(
     app: tauri::AppHandle,
     type_id: i64,
-    sys_tag_id: i64,
-    tag_name: String,
+    tags: Vec<crate::domain::catalog::TagSelection>,
+    mode: String,
     sort: String,
     page: i64,
 ) -> AppResult<Vec<SearchNovel>> {
     let (remote, storage) = super::runtime(&app).await?;
     CatalogService::new(&remote, &storage)
-        .novels_by_tag(type_id, sys_tag_id, &tag_name, &sort, page)
+        .novels_by_tag(type_id, &tags, &mode, &sort, page)
+        .await
+}
+
+#[tauri::command]
+/// 读取分类下的系统标签列表（标签组合选择器用）。
+pub(crate) async fn sys_tag_list(
+    app: tauri::AppHandle,
+    type_id: i64,
+) -> AppResult<Vec<crate::domain::catalog::SysTagDetail>> {
+    let (remote, storage) = super::runtime(&app).await?;
+    CatalogService::new(&remote, &storage)
+        .sys_tag_list(type_id)
         .await
 }
 
