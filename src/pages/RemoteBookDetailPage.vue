@@ -46,12 +46,13 @@ import {
   scoreToneClass,
 } from "../utils/format";
 
-import { useOnline, usePicker, useRemote, useWorkspace } from "../desk";
+import { useOnline, usePicker, useRemote, useSearch, useWorkspace } from "../desk";
 
 const online = useOnline();
 const picker = usePicker();
 const remote = useRemote();
 const workspace = useWorkspace();
+const search = useSearch();
 
 const novel = computed(() => remote.remoteBook.value);
 const mediaTypes: MediaType[] = ["novel", "audio", "comic"];
@@ -324,6 +325,11 @@ const bookFacts = computed(() => {
 function goBack() {
   workspace.back();
 }
+function openTag(tag: string) {
+  search.query.value = tag;
+  void workspace.navigate("discover");
+  void search.search();
+}
 function refreshRemoteBook() {
   const book = remote.remoteBook.value;
   if (book) void remote.openRemoteBookDetail(book);
@@ -505,7 +511,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
             ><span v-if="novel.typeName || novel.bookshelfName">{{
               novel.typeName || novel.bookshelfName
             }}</span
-            ><span v-for="tag in novel.tags || []" :key="tag">{{ tag }}</span>
+            ><button v-for="tag in novel.tags || []" :key="tag" type="button" class="tag-link" @click="openTag(tag)">{{ tag }}</button>
           </div>
           <button
             class="desktop-description-preview"
@@ -700,7 +706,7 @@ function groupChaptersByVolume(chapters: Chapter[]) {
           v-if="novel.typeName || novel.bookshelfName"
           class="category-tag"
           >{{ novel.typeName || novel.bookshelfName }}</span
-        ><span v-for="tag in novel.tags || []" :key="tag">{{ tag }}</span>
+        ><button v-for="tag in novel.tags || []" :key="tag" type="button" class="tag-link" @click="openTag(tag)">{{ tag }}</button>
       </section>
       <section class="book-intro" aria-labelledby="book-intro-title">
         <div class="section-title">
@@ -1548,12 +1554,25 @@ svg.remote-comic-cover {
     margin-top: 18px;
   }
   .desktop-tags span,
-  .mobile-book-tags span {
+  .desktop-tags button.tag-link,
+  .mobile-book-tags span,
+  .mobile-book-tags button.tag-link {
     padding: 5px 8px;
     border-radius: 4px;
     color: #8e7669;
     background: #f7ede4;
     font-size: 10px;
+  }
+  .desktop-tags button.tag-link,
+  .mobile-book-tags button.tag-link {
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+  .desktop-tags button.tag-link:hover,
+  .mobile-book-tags button.tag-link:hover {
+    color: #fff;
+    background: #e18760;
   }
   .desktop-tags .status-tag,
   .mobile-book-tags .status-tag {
@@ -2054,7 +2073,8 @@ svg.remote-comic-cover {
     align-items: center;
     gap: 6px;
   }
-  .mobile-book-tags span {
+  .mobile-book-tags span,
+  .mobile-book-tags button.tag-link {
     display: inline-flex;
     min-height: 24px;
     align-items: center;

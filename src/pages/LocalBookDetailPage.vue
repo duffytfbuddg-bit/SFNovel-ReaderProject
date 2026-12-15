@@ -40,10 +40,11 @@ import {
   scoreToneClass,
 } from "../utils/format";
 
-import { useLibrary, useWorkspace } from "../desk";
+import { useLibrary, useSearch, useWorkspace } from "../desk";
 
 const library = useLibrary();
 const workspace = useWorkspace();
+const search = useSearch();
 
 const route = useRoute();
 const router = useRouter();
@@ -400,6 +401,11 @@ async function loadRouteBook() {
 function goBack() {
   workspace.back();
 }
+function openTag(tag: string) {
+  search.query.value = tag;
+  void workspace.navigate("discover");
+  void search.search();
+}
 
 async function readChapter(chapterId: number) {
   directoryOpen.value = false;
@@ -569,7 +575,7 @@ watch(
               <span v-if="currentWork.typeName">{{
                 currentWork.typeName
               }}</span>
-              <span v-for="tag in currentWork.tags" :key="tag">{{ tag }}</span>
+              <button v-for="tag in currentWork.tags" :key="tag" type="button" class="tag-link" @click="openTag(tag)">{{ tag }}</button>
             </div>
             <button
               class="desktop-description-preview"
@@ -871,7 +877,7 @@ watch(
         <span v-if="currentWork.typeName" class="category-tag">{{
           currentWork.typeName
         }}</span>
-        <span v-for="tag in currentWork.tags" :key="tag">{{ tag }}</span>
+        <button v-for="tag in currentWork.tags" :key="tag" type="button" class="tag-link" @click="openTag(tag)">{{ tag }}</button>
       </section>
 
       <section class="book-intro" aria-labelledby="book-intro-title">
@@ -1233,12 +1239,25 @@ watch(
   }
 
   .desktop-tags span,
-  .mobile-book-tags span {
+  .desktop-tags button.tag-link,
+  .mobile-book-tags span,
+  .mobile-book-tags button.tag-link {
     padding: 5px 8px;
     border-radius: 4px;
     color: #8e7669;
     background: #f7ede4;
     font-size: 10px;
+  }
+  .desktop-tags button.tag-link,
+  .mobile-book-tags button.tag-link {
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+  .desktop-tags button.tag-link:hover,
+  .mobile-book-tags button.tag-link:hover {
+    color: #fff;
+    background: #e18760;
   }
 
   .desktop-tags .status-tag,
@@ -1878,7 +1897,8 @@ watch(
     gap: 6px;
   }
 
-  .mobile-book-tags span {
+  .mobile-book-tags span,
+  .mobile-book-tags button.tag-link {
     display: inline-flex;
     min-height: 24px;
     align-items: center;
