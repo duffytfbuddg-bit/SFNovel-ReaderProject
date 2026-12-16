@@ -299,8 +299,7 @@ async fn cache_remote_image(
     referer: &str,
     target_without_extension: &Path,
 ) -> AppResult<String> {
-    let url = validate_sfacg_asset_url(url)?;
-    let image = super::fetch::fetch_remote_image(client, url.as_str(), referer, None).await?;
+    let image = super::fetch::fetch_remote_image(client, url, referer, None).await?;
     let extension = super::fetch::image_extension(&image.content_type, &image.bytes);
     let target = target_without_extension.with_extension(extension);
     crate::adapters::storage::replace_file(&target, &image.bytes, "在线浏览缓存")?;
