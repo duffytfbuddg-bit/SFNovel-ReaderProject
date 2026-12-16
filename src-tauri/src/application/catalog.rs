@@ -140,6 +140,9 @@ impl<'a, R: RemoteGateway, S: LibraryStore> CatalogService<'a, R, S> {
                     }
                 }
             }
+            if sort == "finished" {
+                merged.retain(|item| item.is_finish.unwrap_or(false));
+            }
             merged.sort_by(|a, b| {
                 let ord = match sort {
                     "new" => b.last_update_time.cmp(&a.last_update_time),
@@ -158,7 +161,11 @@ impl<'a, R: RemoteGateway, S: LibraryStore> CatalogService<'a, R, S> {
         let mut per_tag: Vec<Vec<SearchNovel>> = tags.iter().map(|_| Vec::new()).collect();
         let mut exhausted = vec![false; tags.len()];
         let mut fetch_pages = vec![0i64; tags.len()];
-        for _round in 0..48 {
+        // 交集必须用精确成员列表（sysTags 接口），不能用模糊的搜索列表碰运气；
+        // 热门/收藏/完结只决定交集集取齐后的排序键。
+        let fetch_sort = if mode == "all" { "new" } else { sort };
+        let max_rounds = if mode == "all" { 40 } else { 16 };
+        for _round in 0..max_rounds {
             let mut futures = Vec::new();
             for (idx, tag) in tags.iter().enumerate() {
                 if exhausted[idx] {
@@ -169,7 +176,7 @@ impl<'a, R: RemoteGateway, S: LibraryStore> CatalogService<'a, R, S> {
                     (
                         idx,
                         self.remote
-                            .novels_by_tag(type_id, tag.id, &tag.name, sort, fetch_page, FETCH_SIZE)
+                            .novels_by_tag(type_id, tag.id, &tag.name, fetch_sort, fetch_page, FETCH_SIZE)
                             .await,
                     )
                 });
