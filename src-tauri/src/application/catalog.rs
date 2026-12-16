@@ -78,7 +78,6 @@ impl<'a, R: RemoteGateway, S: LibraryStore> CatalogService<'a, R, S> {
     ) -> AppResult<Vec<SearchNovel>> {
         const PAGE_SIZE: i64 = 20;
         const FETCH_SIZE: i64 = 50;
-        const FETCH_DEPTH: i64 = 200;
         validate_positive_id(type_id, "分类编号")?;
         if tags.is_empty() || tags.len() > 6 {
             return Err(AppError::invalid_input("标签数量无效"));
@@ -159,15 +158,24 @@ impl<'a, R: RemoteGateway, S: LibraryStore> CatalogService<'a, R, S> {
         let mut per_tag: Vec<Vec<SearchNovel>> = tags.iter().map(|_| Vec::new()).collect();
         let mut exhausted = vec![false; tags.len()];
         let mut fetch_pages = vec![0i64; tags.len()];
-        for _round in 0..16 {
+        for _round in 0..48 {
+            let mut futures = Vec::new();
             for (idx, tag) in tags.iter().enumerate() {
                 if exhausted[idx] {
                     continue;
                 }
-                let chunk = self
-                    .remote
-                    .novels_by_tag(type_id, tag.id, &tag.name, sort, fetch_pages[idx], FETCH_SIZE)
-                    .await?;
+                let fetch_page = fetch_pages[idx];
+                futures.push(async move {
+                    (
+                        idx,
+                        self.remote
+                            .novels_by_tag(type_id, tag.id, &tag.name, sort, fetch_page, FETCH_SIZE)
+                            .await,
+                    )
+                });
+            }
+            for (idx, result) in futures::future::join_all(futures).await {
+                let chunk = result?;
                 fetch_pages[idx] += 1;
                 if chunk.is_empty() {
                     exhausted[idx] = true;
