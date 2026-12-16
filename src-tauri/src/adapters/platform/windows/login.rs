@@ -91,6 +91,8 @@ pub(crate) async fn start_official_login(app: &tauri::AppHandle) -> AppResult<Au
         "https://book.sfacg.com/",
         "https://api.sfacg.com/",
         OFFICIAL_LOGIN_URL,
+        // Facebook 回调落在 proxypassport 主机，Cookie 可能只对该主机可见。
+        "https://proxypassport.sfacg.com/",
     ];
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15 * 60);
     loop {
