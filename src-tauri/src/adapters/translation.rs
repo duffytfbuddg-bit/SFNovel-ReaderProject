@@ -7,7 +7,8 @@ use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_keyring_store::KeyringExt;
@@ -386,63 +387,45 @@ async fn request_google_web_translation(
     Ok(result)
 }
 
-/// DeepL's public web/mobile JSON-RPC endpoint. It is reverse-engineered,
-/// not an official API; access can be throttled or changed without notice.
+/// DeepL's free oneshot endpoint, the one the official Chrome extension
+/// and iOS app use. The legacy JSON-RPC backend now answers the old
+/// iOS 2.9.1 profile with an upgrade banner instead of translations.
+/// Reverse-engineered, not an official API; access can be throttled or
+/// changed without notice. The advertised app version is resolved from
+/// the App Store at runtime so a DeepL release cannot silently stale it.
 async fn request_deepl_free_translation(
     client: &reqwest::Client,
     text: &str,
 ) -> AppResult<String> {
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    let now_ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64;
-    let request_id = (8_300_000 + (now_ms % 99_999)) * 1_000;
-    let i_count = text.chars().filter(|character| *character == 'i').count() as u64;
-    let divisor = i_count + 1;
-    let timestamp = if i_count == 0 {
-        now_ms
-    } else {
-        now_ms - now_ms % divisor + divisor
-    };
+    let app_version = deepl_app_version(client).await;
     let payload = serde_json::json!({
-        "jsonrpc": "2.0",
-        "method": "LMT_handle_texts",
-        "id": request_id,
-        "params": {
-            "texts": [{"text": text, "requestAlternatives": 0}],
-            "splitting": "newlines",
-            "lang": {
-                "source_lang_user_selected": "auto",
-                "target_lang": "EN"
-            },
-            "timestamp": timestamp,
-            "commonJobParams": {"wasSpoken": false, "transcribe_as": ""}
+        "text": [text],
+        "target_lang": "en-US",
+        "source_lang": "zh",
+        "usage_type": "translate",
+        "app_information": {
+            "os": "iOS",
+            "os_version": DEEPL_IOS_OS_VERSION,
+            "app_version": app_version,
+            "app_build": DEEPL_IOS_APP_BUILD,
+            "instance_id": deepl_instance_id(),
         }
     });
-    let mut body = serde_json::to_string(&payload)
+    let body = serde_json::to_string(&payload)
         .map_err(|error| AppError::storage(format!("无法序列化 DeepL 请求：{error}")))?;
-    // The consumer endpoint currently checks the method-field whitespace.
-    if (request_id + 5) % 29 == 0 || (request_id + 3) % 13 == 0 {
-        body = body.replace("\"method\":\"", "\"method\" : \"");
-    } else {
-        body = body.replace("\"method\":\"", "\"method\": \"");
-    }
-
     let response = client
-        .post("https://www2.deepl.com/jsonrpc")
+        .post(DEEPL_ONESHOT_ENDPOINT)
         .header("Content-Type", "application/json")
-        .header("Accept", "*/*")
-        .header("x-app-os-name", "iOS")
-        .header("x-app-os-version", "16.3.0")
+        .header("Authorization", "None")
         .header("Accept-Language", "en-US,en;q=0.9")
-        .header("x-app-device", "iPhone13,2")
-        .header("x-app-build", "510265")
-        .header("x-app-version", "2.9.1")
+        .header("x-app-os-version", DEEPL_IOS_OS_VERSION)
+        .header("x-app-instance-id", deepl_instance_id())
+        .header("x-app-session-id", deepl_session_id())
         .header(
             reqwest::header::USER_AGENT,
-            "DeepL-iOS/2.9.1 iOS 16.3.0 (iPhone13,2)",
+            format!(
+                "DeepL/{app_version} CFNetwork/{DEEPL_CFNETWORK_VERSION} Darwin/{DEEPL_DARWIN_VERSION}"
+            ),
         )
         .body(body)
         .send()
@@ -472,11 +455,85 @@ async fn request_deepl_free_translation(
         .json::<serde_json::Value>()
         .await
         .map_err(|error| AppError::upstream(format!("DeepL Free 响应格式无效：{error}")))?;
-    body.pointer("/result/texts/0/text")
+    body.pointer("/translations/0/text")
         .and_then(serde_json::Value::as_str)
         .filter(|value| !value.is_empty())
         .map(str::to_string)
         .ok_or_else(|| AppError::upstream("DeepL Free 返回了空译文"))
+}
+
+const DEEPL_ONESHOT_ENDPOINT: &str = "https://oneshot-free.www.deepl.com/v1/translate";
+const DEEPL_IOS_OS_VERSION: &str = "26.0";
+const DEEPL_IOS_APP_BUILD: &str = "5443737";
+const DEEPL_CFNETWORK_VERSION: &str = "3826.600.41";
+const DEEPL_DARWIN_VERSION: &str = "25.0.0";
+const DEEPL_PINNED_APP_VERSION: &str = "26.62";
+const DEEPL_APP_VERSION_TTL: Duration = Duration::from_secs(24 * 60 * 60);
+
+static DEEPL_INSTANCE_ID: OnceLock<String> = OnceLock::new();
+static DEEPL_SESSION_ID: OnceLock<String> = OnceLock::new();
+static DEEPL_APP_VERSION_CACHE: OnceLock<Mutex<Option<(String, Instant)>>> = OnceLock::new();
+
+fn deepl_instance_id() -> &'static str {
+    DEEPL_INSTANCE_ID.get_or_init(|| uuid::Uuid::new_v4().to_string())
+}
+
+fn deepl_session_id() -> &'static str {
+    DEEPL_SESSION_ID.get_or_init(|| uuid::Uuid::new_v4().to_string())
+}
+
+/// Resolve the currently advertised DeepL iOS marketing version from the
+/// App Store lookup (cached 24h); fall back to the last resolved or pinned
+/// version so a lookup failure never blocks translation.
+async fn deepl_app_version(client: &reqwest::Client) -> String {
+    let cache = DEEPL_APP_VERSION_CACHE.get_or_init(|| Mutex::new(None));
+    {
+        let guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((version, fetched_at)) = &*guard {
+            if fetched_at.elapsed() < DEEPL_APP_VERSION_TTL {
+                return version.clone();
+            }
+        }
+    }
+    let fetched = match client
+        .get("https://itunes.apple.com/lookup?id=1552407475&country=us")
+        .timeout(Duration::from_secs(3))
+        .send()
+        .await
+    {
+        Ok(response) => match response.json::<serde_json::Value>().await {
+            Ok(value) => value
+                .pointer("/results/0/version")
+                .and_then(serde_json::Value::as_str)
+                .filter(|version| is_plausible_deepl_version(version))
+                .map(str::to_string),
+            Err(_) => None,
+        },
+        Err(_) => None,
+    };
+    match fetched {
+        Some(version) => {
+            if let Ok(mut guard) = cache.lock() {
+                *guard = Some((version.clone(), Instant::now()));
+            }
+            version
+        }
+        None => match cache.lock() {
+            Ok(guard) => guard
+                .as_ref()
+                .map(|(version, _)| version.clone())
+                .unwrap_or_else(|| DEEPL_PINNED_APP_VERSION.to_string()),
+            Err(_) => DEEPL_PINNED_APP_VERSION.to_string(),
+        },
+    }
+}
+
+fn is_plausible_deepl_version(version: &str) -> bool {
+    !version.is_empty()
+        && version.len() <= 20
+        && version
+            .chars()
+            .all(|character| character.is_ascii_digit() || character == '.')
 }
 
 /// Tencent TranSmart's public web endpoint. It needs no user API key, but
