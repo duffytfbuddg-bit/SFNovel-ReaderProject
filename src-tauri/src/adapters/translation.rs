@@ -617,10 +617,18 @@ fn persist_cache(path: &PathBuf, entry: &TranslationCacheEntry) -> AppResult<()>
     replace_file(path, &bytes, "Google 翻译缓存")
 }
 
+/// DeepL's free endpoint now answers some requests with an "older version"
+/// upgrade banner instead of a translation. Treat it exactly like
+/// pass-through: never shown, never cached, old cache entries rejected.
+fn is_deepl_banner(text: &str) -> bool {
+    text.contains("older version of DeepL")
+}
+
 /// A result is a pass-through when the provider returned the source text
 /// unchanged; such results must not be cached as translations.
 fn still_untranslated(source: &str, translated: &str) -> bool {
-    contains_han(source) && source.trim() == translated.trim()
+    is_deepl_banner(translated)
+        || (contains_han(source) && source.trim() == translated.trim())
 }
 
 fn cache_usable(sources: &[String], cached: &[String]) -> bool {

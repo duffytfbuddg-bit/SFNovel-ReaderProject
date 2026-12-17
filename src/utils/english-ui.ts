@@ -1,6 +1,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 const HAN = /[\u3400-\u9fff\uF900-\uFAFF\u{20000}-\u{2FA1F}]/u;
+/** DeepL's free endpoint sometimes returns an upgrade banner as the
+ * "translation"; it must never be cached or shown. */
+const DEEPL_BANNER = /older version of DeepL/;
 const TRANSLATABLE_ATTRIBUTES = ["title", "aria-label", "placeholder", "alt"] as const;
 type AttributeName = (typeof TRANSLATABLE_ATTRIBUTES)[number];
 type TranslationTarget = {
@@ -27,7 +30,7 @@ function loadPersistedCache() {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return;
     for (const [source, value] of Object.entries(parsed)) {
-      if (typeof value === "string" && value && value !== source) {
+      if (typeof value === "string" && value && value !== source && !DEEPL_BANNER.test(value)) {
         cache.set(source, value);
       }
     }
@@ -252,7 +255,7 @@ async function flushQueue() {
     let cacheChanged = false;
     sources.forEach((source, index) => {
       const value = translated[index]?.trim();
-      if (value) {
+      if (value && !DEEPL_BANNER.test(value)) {
         // A provider echoing the source back is not a translation; do not
         // cache it, so the next encounter retries instead of reusing Han.
         if (value !== source) {
