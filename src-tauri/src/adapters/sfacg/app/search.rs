@@ -12,13 +12,16 @@ impl AppClient {
     }
 
     /// 分页搜索；sort 可选 hot（浏览量）/ update（更新时间），其余值即默认综合排序。
-    /// 读取某分类下的系统标签列表（标签页选择器用）。
+    /// 读取全量系统标签列表（标签页选择器用）。
+    ///
+    /// 官方分类页用 type 0 的全量列表（categoryId=0），不是按作品类型分子列表，
+    /// 因此这里忽略传入的分类编号，与官方条目保持一致。
     pub(crate) async fn sys_tag_list(
         &self,
-        type_id: i64,
+        _type_id: i64,
     ) -> Result<Vec<SysTagDetail>, AppApiError> {
         let data = self
-            .get_public_data(&format!("/novels/{type_id}/sysTags"), &[])
+            .get_public_data("/novels/0/sysTags", &[("categoryId", "0".to_string())])
             .await?;
         let items = match &data {
             Value::Array(values) => values.clone(),
@@ -76,44 +79,14 @@ impl AppClient {
         Ok(results)
     }
 
-    /// 热门标签页：用标签名走搜索接口的 hot 排序（浏览量降序）。
-    pub(crate) async fn search_by_tag_hot(
-        &self,
-        tag_name: &str,
-        page: i64,
-        size: i64,
-    ) -> Result<Vec<SearchNovel>, AppApiError> {
-        self.search_page(tag_name, "hot", page, size, false).await
-    }
-
-    /// 收藏（标记数）排序的标签搜索。
-    pub(crate) async fn search_by_tag_fav(
-        &self,
-        tag_name: &str,
-        page: i64,
-        size: i64,
-    ) -> Result<Vec<SearchNovel>, AppApiError> {
-        self.search_page(tag_name, "collect", page, size, false).await
-    }
-
-    /// 已完结标签搜索（热门排序，只取完结作品）。
-    pub(crate) async fn search_finished_by_tag(
-        &self,
-        tag_name: &str,
-        page: i64,
-        size: i64,
-    ) -> Result<Vec<SearchNovel>, AppApiError> {
-        self.search_page(tag_name, "hot", page, size, true).await
-    }
-
     /// 读取系统标签详情（名称与该分类下作品总数）。
     pub(crate) async fn sys_tag_detail(
         &self,
-        type_id: i64,
+        _type_id: i64,
         sys_tag_id: i64,
     ) -> Result<SysTagDetail, AppApiError> {
         let data = self
-            .get_public_data(&format!("/novels/{type_id}/sysTags/{sys_tag_id}"), &[])
+            .get_public_data(&format!("/novels/0/sysTags/{sys_tag_id}"), &[])
             .await?;
         Ok(SysTagDetail {
             id: sys_tag_id,
@@ -126,20 +99,31 @@ impl AppClient {
         })
     }
 
-    /// 按分类与系统标签编号读取作品列表（官方 App 标签页同款接口）。
+    /// 按系统标签读取作品列表（官方 App 标签页同款接口）。
+    ///
+    /// 官方固定用 type 0（跨分类全量成员），并以 sort/filter 区分四个页签：
+    /// 人气 viewtimes/all、更新 latest/all、收藏 bookmark/all、完结 latest/finish。
+    /// expand 与官方一致，简介与标签位于嵌套的 expand 对象中。
     pub(crate) async fn novels_by_sys_tag(
         &self,
-        type_id: i64,
         sys_tag_id: i64,
+        sort: &str,
+        filter: &str,
         page: i64,
         size: i64,
     ) -> Result<Vec<SearchNovel>, AppApiError> {
         let data = self
             .get_public_data(
-                &format!("/novels/{type_id}/sysTags/{sys_tag_id}/novels"),
+                &format!("/novels/0/sysTags/{sys_tag_id}/novels"),
                 &[
                     ("page", page.to_string()),
                     ("size", size.to_string()),
+                    (
+                        "expand",
+                        "typeName,tags,intro,novelExtend,dailyUpdateTag".to_string(),
+                    ),
+                    ("sort", sort.to_string()),
+                    ("filter", filter.to_string()),
                 ],
             )
             .await?;
@@ -200,10 +184,14 @@ pub(super) fn search_novel(item: &Value, kind: &str) -> Option<SearchNovel> {
                     && value.len() <= 100
                     && value.bytes().all(|byte| byte.is_ascii_alphanumeric())
             }),
-        description: json_text_field(item, &["intro", "description"]),
+        description: json_text_field(item, &["intro", "description"]).or_else(|| {
+            item.get("expand")
+                .and_then(|expand| json_text_field(expand, &["intro"]))
+        }),
         tags: parse_tags(
             item.get("sysTags")
-                .or_else(|| item.get("expand").and_then(|expand| expand.get("sysTags"))),
+                .or_else(|| item.get("expand").and_then(|expand| expand.get("sysTags")))
+                .or_else(|| item.get("expand").and_then(|expand| expand.get("tags"))),
         ),
         type_id: json_i64_field(item, &["typeId"]),
         is_finish: json_bool_field(item, &["isFinish", "isFinished"]),

@@ -256,34 +256,26 @@ impl RemoteGateway for SfSource {
 
     async fn novels_by_tag(
         &self,
-        type_id: i64,
+        _type_id: i64,
         sys_tag_id: i64,
-        tag_name: &str,
+        _tag_name: &str,
         sort: &str,
         page: i64,
         size: i64,
     ) -> AppResult<Vec<SearchNovel>> {
-        if sort == "hot" {
-            self.app_client
-                .search_by_tag_hot(tag_name, page, size)
-                .await
-                .map_err(AppError::from)
-        } else if sort == "fav" {
-            self.app_client
-                .search_by_tag_fav(tag_name, page, size)
-                .await
-                .map_err(AppError::from)
-        } else if sort == "finished" {
-            self.app_client
-                .search_finished_by_tag(tag_name, page, size)
-                .await
-                .map_err(AppError::from)
-        } else {
-            self.app_client
-                .novels_by_sys_tag(type_id, sys_tag_id, page, size)
-                .await
-                .map_err(AppError::from)
-        }
+        // 与官方标签页一致：type 0 精确成员接口 + sort/filter 区分四页签。
+        // Keyword search membership/order both differ from the official tag
+        // page, so every sort goes through the exact endpoint now.
+        let (sort_key, filter) = match sort {
+            "fav" => ("bookmark", "all"),
+            "finished" => ("latest", "finish"),
+            "hot" => ("viewtimes", "all"),
+            _ => ("latest", "all"),
+        };
+        self.app_client
+            .novels_by_sys_tag(sys_tag_id, sort_key, filter, page, size)
+            .await
+            .map_err(AppError::from)
     }
 
     async fn discover(&self, type_id: Option<i64>) -> AppResult<DiscoverFeed> {
