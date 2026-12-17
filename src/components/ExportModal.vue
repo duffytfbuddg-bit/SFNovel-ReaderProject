@@ -30,7 +30,7 @@ function close() {
 }
 
 function title(media: MediaType) {
-  return media === "novel" ? "小说" : media === "audio" ? "有声" : "漫画";
+  return media === "novel" ? "Novel" : media === "audio" ? "Audio" : "Comic";
 }
 </script>
 
@@ -42,15 +42,15 @@ function title(media: MediaType) {
     >
       <button
         class="close-button"
-        title="关闭"
+        title="Close"
         :disabled="Boolean(props.exporting)"
         @click="emit('close')"
       >
         <X :size="20" />
       </button>
       <span class="modal-icon"><Download :size="22" /></span>
-      <h2 id="export-modal-title">导出{{ title(props.media) }}</h2>
-      <p class="modal-description">选择一种格式导出当前本地资源。</p>
+      <h2 id="export-modal-title">Export {{ title(props.media) }}</h2>
+      <p class="modal-description">Choose a format to export this local content.</p>
       <div class="export-options">
         <template v-if="props.media === 'novel'">
           <button
@@ -60,8 +60,32 @@ function title(media: MediaType) {
           >
             <span class="option-icon"><FileDown :size="20" /></span
             ><span class="option-copy"
-              ><strong>EPUB</strong><small>适合阅读器导入</small></span
-            ><span class="option-count">{{ props.textChapterCount }} 章</span>
+              ><strong>EPUB</strong><small>For importing into a reader</small></span
+            ><span class="option-count">{{ props.textChapterCount }} chapters</span>
+          </button>
+          <button
+            class="export-option translation-export-option"
+            :disabled="!props.textChapterCount || Boolean(props.exporting)"
+            @click="emit('export', 'epub-english')"
+          >
+            <span class="option-icon"><FileDown :size="20" /></span>
+            <span class="option-copy">
+              <strong>English EPUB</strong>
+              <small>Google Translate, English text only</small>
+            </span>
+            <span class="option-count">{{ props.textChapterCount }} chapters</span>
+          </button>
+          <button
+            class="export-option translation-export-option"
+            :disabled="!props.textChapterCount || Boolean(props.exporting)"
+            @click="emit('export', 'epub-bilingual')"
+          >
+            <span class="option-icon"><FileDown :size="20" /></span>
+            <span class="option-copy">
+              <strong>Bilingual EPUB</strong>
+              <small>Keeps the Chinese original with English translation</small>
+            </span>
+            <span class="option-count">{{ props.textChapterCount }} chapters</span>
           </button>
           <button
             class="export-option"
@@ -71,8 +95,8 @@ function title(media: MediaType) {
             <span class="option-icon"><FileArchive :size="20" /></span
             ><span class="option-copy"
               ><strong>Markdown ZIP</strong
-              ><small>包含正文和本地图片</small></span
-            ><span class="option-count">{{ props.textChapterCount }} 章</span>
+              ><small>Includes text and local images</small></span
+            ><span class="option-count">{{ props.textChapterCount }} chapters</span>
           </button>
           <button
             class="export-option"
@@ -81,8 +105,8 @@ function title(media: MediaType) {
           >
             <span class="option-icon"><FileText :size="20" /></span
             ><span class="option-copy"
-              ><strong>TXT</strong><small>纯文本格式</small></span
-            ><span class="option-count">{{ props.textChapterCount }} 章</span>
+              ><strong>TXT</strong><small>Plain text</small></span
+            ><span class="option-count">{{ props.textChapterCount }} chapters</span>
           </button>
         </template>
         <button
@@ -93,8 +117,8 @@ function title(media: MediaType) {
         >
           <span class="option-icon audio-icon"><Headphones :size="20" /></span
           ><span class="option-copy"
-            ><strong>有声 ZIP</strong><small>包含音频和播放列表</small></span
-          ><span class="option-count">{{ props.audioChapterCount }} 章</span>
+            ><strong>Audio ZIP</strong><small>Includes audio and playlists</small></span
+          ><span class="option-count">{{ props.audioChapterCount }} chapters</span>
         </button>
         <button
           v-else
@@ -104,8 +128,8 @@ function title(media: MediaType) {
         >
           <span class="option-icon comic-icon"><Images :size="20" /></span
           ><span class="option-copy"
-            ><strong>漫画 ZIP</strong><small>包含已下载漫画页面</small></span
-          ><span class="option-count">{{ props.comicChapterCount }} 章</span>
+            ><strong>Comic ZIP</strong><small>Includes downloaded comic pages</small></span
+          ><span class="option-count">{{ props.comicChapterCount }} chapters</span>
         </button>
       </div>
     </section>

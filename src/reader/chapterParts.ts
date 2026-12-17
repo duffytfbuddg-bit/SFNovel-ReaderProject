@@ -43,7 +43,7 @@ export function parseLocalChapterParts(
       parts.push({ type: "text", value: content.slice(lastIndex, index) });
     parts.push({
       type: "image",
-      alt: match[1] || "章节插图",
+      alt: match[1] || "Chapter illustration",
       src: resolveImage(match[2]),
     });
     lastIndex = index + match[0].length;
@@ -81,7 +81,7 @@ export function parseOnlineChapterParts(payload: {
     const text = payload.content.slice(lastIndex, index).trim();
     if (text) parts.push({ type: "text", value: text });
     const src = payload.images[Number(match[1])];
-    if (src) parts.push({ type: "image", alt: `${payload.title} 插图`, src });
+    if (src) parts.push({ type: "image", alt: `${payload.title} illustration`, src });
     lastIndex = index + match[0].length;
   }
 

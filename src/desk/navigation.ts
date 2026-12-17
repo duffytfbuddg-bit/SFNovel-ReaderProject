@@ -27,6 +27,7 @@ const VIEW_PATHS: Record<Exclude<ViewName, "libraryDetail">, string> = {
   discover: "/discover",
   bookshelf: "/bookshelf",
   remoteDetail: "/remote-book",
+  tag: "/tag",
   library: "/library",
   reader: "/reader",
   comicReader: "/comic-reader",
@@ -46,11 +47,22 @@ export function isReaderView(view: ViewName) {
 
 /** 视图对应的路径；`libraryDetail` 需要书名才能拼出真实地址。 */
 function viewPath(view: ViewName, bookName?: string) {
+  if (view === "tag") return lastTagPath;
   if (view === "libraryDetail") {
     return bookName ? `/library/${encodeURIComponent(bookName)}` : "/library";
   }
   return VIEW_PATHS[view];
 }
+
+/**
+ * 最近一次标签页地址（含 tid/sid/name 查询）。
+ *
+ * 标签页状态只存于路由查询，返回标签页时必须带回原查询，否则页面会无标签空载。
+ */
+let lastTagPath = "/tag";
+router.afterEach((to) => {
+  if (to.path === "/tag") lastTagPath = to.fullPath;
+});
 
 /** 子路径也算该视图；评论区因此仍归属远端详情，侧栏高亮与会话归属不变。 */
 function belongsTo(path: string, base: string) {

@@ -42,8 +42,8 @@ const comicChapter = computed(() =>
 );
 const bookName = computed(() =>
   online.value
-    ? reading.onlineBook.value?.novelName || "在线漫画"
-    : book.value?.name || "本地漫画",
+    ? reading.onlineBook.value?.novelName || "Online comic"
+    : book.value?.name || "Local comic",
 );
 type ComicChapterEntry = {
   id: number;
@@ -140,9 +140,9 @@ const comicStateTitle = computed(() => {
     onlineLoading.value ||
     comicFirstPageLoading.value
   )
-    return "正在加载漫画页面";
-  if (onlineError.value || firstPageError.value) return "加载失败";
-  return "从目录选择一章开始阅读";
+    return "Loading comic pages";
+  if (onlineError.value || firstPageError.value) return "Loading failed";
+  return "Pick a chapter from the contents to start reading";
 });
 const carouselOffset = ref(0);
 const carouselTransitioning = ref(false);
@@ -186,7 +186,7 @@ function preloadComicFirstPage(src?: string) {
   firstPageReady.value = false;
   firstPageError.value = "";
   if (!src) {
-    firstPageError.value = "漫画首图地址无效";
+    firstPageError.value = "Invalid comic cover image URL";
     return;
   }
   const probe = new Image();
@@ -198,7 +198,7 @@ function preloadComicFirstPage(src?: string) {
   };
   probe.onerror = () => {
     if (firstPageProbe !== probe) return;
-    firstPageError.value = "漫画首图加载失败，请重试";
+    firstPageError.value = "Failed to load the comic cover image. Please retry.";
   };
   probe.src = src;
 }
@@ -433,9 +433,9 @@ function handleFlipPointerCancel(event: PointerEvent) {
 
 /** 底部控制栏的三个入口；顺序与小说阅读器一致。 */
 const comicActions = computed<ReaderAction[]>(() => [
-  { key: "directory", label: "目录" },
-  { key: "zoom", label: "缩放", active: activePanel.value === "zoom" },
-  { key: "mode", label: "阅读方式", active: activePanel.value === "mode" },
+  { key: "directory", label: "Contents" },
+  { key: "zoom", label: "Zoom", active: activePanel.value === "zoom" },
+  { key: "mode", label: "Reading mode", active: activePanel.value === "mode" },
 ]);
 
 function toggleComicPanel(panel: ComicPanel) {
@@ -551,9 +551,9 @@ watch(
         type="button"
         @click="auth.openCredentials()"
       >
-        连接网站登录
+        Connect website login
       </button>
-      <button type="button" @click="retryOnlineLoad">重试</button>
+      <button type="button" @click="retryOnlineLoad">Retry</button>
     </div>
 
     <main class="comic-stage" :class="{ paged: displayMode === 'paged' }">
@@ -563,7 +563,7 @@ watch(
           :key="page"
           class="comic-page-image"
           :src="page"
-          :alt="`第 ${index + 1} 页`"
+          :alt="`Page ${index + 1}`"
           :loading="index === 0 ? 'eager' : 'lazy'"
           decoding="async"
           :fetchpriority="index === 0 ? 'high' : 'auto'"
@@ -584,8 +584,8 @@ watch(
         >
           <button
             class="comic-page-back"
-            title="返回书籍详情"
-            aria-label="返回书籍详情"
+            title="Back to book details"
+            aria-label="Back to book details"
             @click="goBack"
           >
             <ChevronLeft :size="26" />
@@ -615,7 +615,7 @@ watch(
                 v-if="page.src"
                 class="comic-paged-image"
                 :src="page.src"
-                :alt="`第 ${page.index + 1} 页`"
+                :alt="`Page ${page.index + 1}`"
                 :loading="page.index === pageIndex ? 'eager' : 'lazy'"
                 decoding="async"
                 :style="{ transform: imageTransform }"
@@ -629,7 +629,7 @@ watch(
         <div
           v-show="!controlsVisible"
           class="comic-page-chrome comic-page-bottom-meta"
-          aria-label="书名和页数"
+          aria-label="Book title and page number"
         >
           <span>{{ bookName }}</span>
           <span>{{ pageIndex + 1 }} / {{ pageCount }}</span>
@@ -639,7 +639,7 @@ watch(
 
     <ReaderChrome
       :visible="controlsVisible"
-      :subtitle="`第 ${chapterIndex + 1} 章`"
+      :subtitle="`Chapter ${chapterIndex + 1}`"
       :title="comicChapter.title"
       :actions="comicActions"
       @back="goBack"
@@ -651,15 +651,15 @@ watch(
             v-if="activePanel === 'zoom'"
             key="zoom"
             class="reader-panel"
-            aria-label="画面缩放"
+            aria-label="Image zoom"
           >
             <div class="reader-setting-row">
-              <span class="reader-setting-label">缩放</span>
+              <span class="reader-setting-label">Zoom</span>
               <div class="reader-stepper">
                 <button
                   type="button"
-                  title="缩小"
-                  aria-label="缩小"
+                  title="Zoom out"
+                  aria-label="Zoom out"
                   :disabled="imageScale <= 1"
                   @click="zoomImage(-0.25)"
                 >
@@ -670,8 +670,8 @@ watch(
                 >
                 <button
                   type="button"
-                  title="放大"
-                  aria-label="放大"
+                  title="Zoom in"
+                  aria-label="Zoom in"
                   :disabled="imageScale >= 3"
                   @click="zoomImage(0.25)"
                 >
@@ -680,8 +680,8 @@ watch(
                 <span class="reader-stepper-divider" aria-hidden="true"></span>
                 <button
                   type="button"
-                  title="适应屏幕"
-                  aria-label="适应屏幕"
+                  title="Fit to screen"
+                  aria-label="Fit to screen"
                   :disabled="imageScale === 1"
                   @click="resetImageView()"
                 >
@@ -694,7 +694,7 @@ watch(
             v-else-if="activePanel === 'mode'"
             key="mode"
             class="reader-panel"
-            aria-label="阅读方式设置"
+            aria-label="Reading mode settings"
           >
             <div class="reader-mode-options">
               <button
@@ -703,7 +703,7 @@ watch(
                 :aria-pressed="displayMode === 'vertical'"
                 @click="setDisplayMode('vertical')"
               >
-                <ScrollText :size="18" /><span>滚动</span>
+                <ScrollText :size="18" /><span>Scroll</span>
               </button>
               <button
                 type="button"
@@ -711,7 +711,7 @@ watch(
                 :aria-pressed="displayMode === 'paged'"
                 @click="setDisplayMode('paged')"
               >
-                <Columns2 :size="18" /><span>翻页</span>
+                <Columns2 :size="18" /><span>Page flip</span>
               </button>
             </div>
           </section>
@@ -719,8 +719,8 @@ watch(
             <button
               type="button"
               class="reader-turn-button"
-              title="上一章或上一页"
-              aria-label="上一章或上一页"
+              title="Previous chapter or page"
+              aria-label="Previous chapter or page"
               :disabled="!canGoPrevious"
               @click="previous"
             >
@@ -730,7 +730,7 @@ watch(
               <div
                 class="reader-progress-track"
                 role="progressbar"
-                aria-label="本章阅读进度"
+                aria-label="Chapter reading progress"
                 aria-valuemin="0"
                 aria-valuemax="100"
                 :aria-valuenow="progressPercent"
@@ -741,8 +741,8 @@ watch(
             <button
               type="button"
               class="reader-turn-button"
-              title="下一章或下一页"
-              aria-label="下一章或下一页"
+              title="Next chapter or page"
+              aria-label="Next chapter or page"
               :disabled="!canGoNext"
               @click="next"
             >
@@ -765,11 +765,11 @@ watch(
     <button
       class="comic-state-back"
       type="button"
-      title="返回书籍详情"
-      aria-label="返回书籍详情"
+      title="Back to book details"
+      aria-label="Back to book details"
       @click="goBack"
     >
-      <ChevronLeft :size="19" /><span>返回</span>
+      <ChevronLeft :size="19" /><span>Back</span>
     </button>
     <LoaderCircle
       v-if="chapterLoading || onlineLoading || comicFirstPageLoading"
@@ -781,7 +781,7 @@ watch(
     <span v-if="onlineError">{{ onlineError }}</span>
     <span v-else-if="firstPageError">{{ firstPageError }}</span>
     <span v-else-if="chapterLoading || onlineLoading || comicFirstPageLoading"
-      >首图加载完成后立即显示，后续页面会随阅读按需加载</span
+      >The cover image shows first; later pages load on demand while reading</span
     >
     <div class="comic-state-actions">
       <button
@@ -789,7 +789,7 @@ watch(
         type="button"
         @click="auth.openCredentials()"
       >
-        连接网站登录
+        Connect website login
       </button>
       <button
         v-if="
@@ -798,7 +798,7 @@ watch(
         type="button"
         @click="retryOnlineLoad"
       >
-        重试
+        Retry
       </button>
     </div>
   </section>
@@ -806,7 +806,7 @@ watch(
   <DrawerShell
     :open="directoryOpen"
     align="start"
-    title="章节目录"
+    title="Chapter list"
     :subtitle="bookName"
     :body-ref="setDirectoryBody"
     @close="directoryOpen = false"
@@ -814,15 +814,15 @@ watch(
   >
     <template #actions>
       <span v-if="chapters.length" class="directory-count"
-        >{{ chapters.length }} 章</span
+        >{{ chapters.length }} chapters</span
       >
     </template>
     <div v-if="reading.directoryLoading.value" class="drawer-state">
-      <LoaderCircle class="spin" :size="24" />正在读取目录
+      <LoaderCircle class="spin" :size="24" />Loading contents
     </div>
     <div v-else-if="reading.directoryError.value" class="drawer-state error">
       <span>{{ reading.directoryError.value }}</span>
-      <button type="button" @click="retryOnlineLoad">重试</button>
+      <button type="button" @click="retryOnlineLoad">Retry</button>
     </div>
     <template v-else-if="chapters.length">
       <div
@@ -830,7 +830,7 @@ watch(
         aria-hidden="true"
       ></div>
       <template v-for="row in directoryWindow.rows" :key="row.key">
-        <DirectoryGroupTitle v-if="row.kind === 'header'" label="全部章节" />
+        <DirectoryGroupTitle v-if="row.kind === 'header'" label="All chapters" />
         <button
           v-else
           class="directory-item directory-chapter"
@@ -841,7 +841,7 @@ watch(
             v-if="row.item.cover"
             class="directory-cover"
             :src="row.item.cover"
-            :alt="`${row.item.title} 首图`"
+            :alt="`${row.item.title} hero image`"
           />
           <strong>{{ row.item.title }}</strong>
           <span class="directory-row-meta">
@@ -860,7 +860,7 @@ watch(
         aria-hidden="true"
       ></div>
     </template>
-    <div v-else class="drawer-state">暂无目录内容</div>
+    <div v-else class="drawer-state">No contents yet</div>
   </DrawerShell>
 </template>
 

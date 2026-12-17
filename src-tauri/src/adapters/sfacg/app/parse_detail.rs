@@ -1,4 +1,4 @@
-use super::parsing::{parse_tags, payload_text};
+use super::parsing::{parse_tag_refs, parse_tags, payload_text};
 use crate::domain::catalog::NovelDetail;
 use serde_json::Value;
 
@@ -62,6 +62,8 @@ pub(super) fn detail_from_novel_payload(detail: &Value, novel_id: i64) -> NovelD
             .filter(|value| !value.trim().is_empty())
             .map(ToString::to_string),
         tags: parse_tags(expand.and_then(|value| value.get("sysTags"))),
+        type_id: detail.get("typeId").and_then(Value::as_i64),
+        tag_refs: parse_tag_refs(expand.and_then(|value| value.get("sysTags"))),
         score: detail.get("point").and_then(Value::as_f64),
         chapter_count: expand
             .and_then(|value| value.get("chapterCount"))
@@ -124,6 +126,13 @@ pub(super) fn detail_from_audio_payload(detail: &Value, novel_id: i64) -> NovelD
             .unwrap_or(false),
         type_name: text(&["typeName", "categoryName"]),
         tags: parse_tags(
+            detail
+                .get("sysTags")
+                .or_else(|| detail.get("tags"))
+                .or_else(|| expand.and_then(|value| value.get("sysTags"))),
+        ),
+        type_id: detail.get("typeId").and_then(Value::as_i64),
+        tag_refs: parse_tag_refs(
             detail
                 .get("sysTags")
                 .or_else(|| detail.get("tags"))
@@ -196,6 +205,13 @@ pub(super) fn detail_from_comic_payload(detail: &Value, comic_id: i64) -> NovelD
             .unwrap_or(false),
         type_name: Some(text(&["typeName", "categoryName"]).unwrap_or_else(|| "漫画".to_string())),
         tags: parse_tags(
+            detail
+                .get("sysTags")
+                .or_else(|| detail.get("tags"))
+                .or_else(|| expand.and_then(|value| value.get("sysTags"))),
+        ),
+        type_id: detail.get("typeId").and_then(Value::as_i64),
+        tag_refs: parse_tag_refs(
             detail
                 .get("sysTags")
                 .or_else(|| detail.get("tags"))

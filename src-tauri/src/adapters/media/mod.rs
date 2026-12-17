@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+pub(crate) use fetch::{fetch_remote_image, image_extension};
 pub(crate) use inline_image::{split as split_inline_images, InlineSegment};
 pub(crate) use protocol::{handle_online_media_request, ONLINE_MEDIA_SCHEME};
 pub(crate) use vip::recognize_vip_chapter;

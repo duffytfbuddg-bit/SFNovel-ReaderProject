@@ -34,8 +34,8 @@ const icons = {
         <button
           class="toast-dismiss"
           type="button"
-          aria-label="关闭提示"
-          title="关闭提示"
+          aria-label="Dismiss notification"
+          title="Dismiss notification"
           @click="dismissToast(toast.id)"
         >
           <X :size="15" />

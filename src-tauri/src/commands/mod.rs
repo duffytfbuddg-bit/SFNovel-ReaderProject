@@ -33,3 +33,4 @@ pub(crate) mod reading;
 pub(crate) mod signin;
 pub(crate) mod settings;
 pub(crate) mod updates;
+pub(crate) mod translation;

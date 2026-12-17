@@ -50,6 +50,157 @@ impl<'a, R: RemoteGateway, S: LibraryStore> CatalogService<'a, R, S> {
     }
 
     /// 读取首页发现数据。
+    pub(crate) async fn sys_tag_detail(
+        &self,
+        type_id: i64,
+        sys_tag_id: i64,
+    ) -> AppResult<crate::domain::catalog::SysTagDetail> {
+        validate_positive_id(type_id, "分类编号")?;
+        validate_positive_id(sys_tag_id, "标签编号")?;
+        self.remote.sys_tag_detail(type_id, sys_tag_id).await
+    }
+
+    pub(crate) async fn sys_tag_list(
+        &self,
+        type_id: i64,
+    ) -> AppResult<Vec<crate::domain::catalog::SysTagDetail>> {
+        validate_positive_id(type_id, "分类编号")?;
+        self.remote.sys_tag_list(type_id).await
+    }
+
+    pub(crate) async fn novels_by_tag(
+        &self,
+        type_id: i64,
+        tags: &[crate::domain::catalog::TagSelection],
+        mode: &str,
+        sort: &str,
+        page: i64,
+    ) -> AppResult<Vec<SearchNovel>> {
+        const PAGE_SIZE: i64 = 20;
+        const FETCH_SIZE: i64 = 50;
+        validate_positive_id(type_id, "分类编号")?;
+        if tags.is_empty() || tags.len() > 6 {
+            return Err(AppError::invalid_input("标签数量无效"));
+        }
+        if page < 0 {
+            return Err(AppError::invalid_input("页码无效"));
+        }
+        if !matches!(mode, "any" | "all") {
+            return Err(AppError::invalid_input("组合方式无效"));
+        }
+        if !matches!(sort, "hot" | "new" | "fav" | "finished") {
+            return Err(AppError::invalid_input("排序方式无效"));
+        }
+        for tag in tags {
+            validate_positive_id(tag.id, "标签编号")?;
+            if tag.name.trim().is_empty() || tag.name.chars().count() > 100 {
+                return Err(AppError::invalid_input("标签名称无效"));
+            }
+        }
+        if tags.len() == 1 {
+            let tag = &tags[0];
+            return self
+                .remote
+                .novels_by_tag(type_id, tag.id, &tag.name, sort, page, PAGE_SIZE)
+                .await;
+        }
+        let combine = |per_tag: &[Vec<SearchNovel>]| -> Vec<SearchNovel> {
+            let key_of =
+                |item: &SearchNovel| (item.novel_id, item.bookshelf_type.clone().unwrap_or_default());
+            let mut merged: Vec<SearchNovel> = Vec::new();
+            if mode == "all" {
+                let mut counts: std::collections::HashMap<(i64, String), usize> =
+                    std::collections::HashMap::new();
+                let mut representative: std::collections::HashMap<(i64, String), SearchNovel> =
+                    std::collections::HashMap::new();
+                for list in per_tag {
+                    let mut seen_in_list = std::collections::HashSet::new();
+                    for item in list {
+                        let k = key_of(item);
+                        representative.entry(k.clone()).or_insert_with(|| item.clone());
+                        if seen_in_list.insert(k.clone()) {
+                            *counts.entry(k).or_insert(0) += 1;
+                        }
+                    }
+                }
+                for (k, count) in counts {
+                    if count == per_tag.len() {
+                        if let Some(item) = representative.remove(&k) {
+                            merged.push(item);
+                        }
+                    }
+                }
+            } else {
+                let mut seen = std::collections::HashSet::new();
+                for list in per_tag {
+                    for item in list {
+                        if seen.insert(key_of(item)) {
+                            merged.push(item.clone());
+                        }
+                    }
+                }
+            }
+            if sort == "finished" {
+                merged.retain(|item| item.is_finish.unwrap_or(false));
+            }
+            merged.sort_by(|a, b| {
+                let ord = match sort {
+                    "new" => b.last_update_time.cmp(&a.last_update_time),
+                    "fav" => b.mark_count.unwrap_or(0).cmp(&a.mark_count.unwrap_or(0)),
+                    _ => b.view_count.unwrap_or(0).cmp(&a.view_count.unwrap_or(0)),
+                };
+                ord.then_with(|| b.novel_id.cmp(&a.novel_id))
+            });
+            merged
+        };
+        // Adaptive scan: keep fetching per-tag pages until the combined
+        // result can fill the requested page or every list is exhausted.
+        // (Search endpoints return ~19 items/page regardless of size, so
+        // exhaustion is an empty chunk, not a short one.)
+        let needed = ((page + 1) * PAGE_SIZE) as usize;
+        let mut per_tag: Vec<Vec<SearchNovel>> = tags.iter().map(|_| Vec::new()).collect();
+        let mut exhausted = vec![false; tags.len()];
+        let mut fetch_pages = vec![0i64; tags.len()];
+        // 交集必须用精确成员列表（sysTags 接口），不能用模糊的搜索列表碰运气；
+        // 热门/收藏/完结只决定交集集取齐后的排序键。
+        let fetch_sort = if mode == "all" { "new" } else { sort };
+        let max_rounds = if mode == "all" { 40 } else { 16 };
+        for _round in 0..max_rounds {
+            let mut futures = Vec::new();
+            for (idx, tag) in tags.iter().enumerate() {
+                if exhausted[idx] {
+                    continue;
+                }
+                let fetch_page = fetch_pages[idx];
+                futures.push(async move {
+                    (
+                        idx,
+                        self.remote
+                            .novels_by_tag(type_id, tag.id, &tag.name, fetch_sort, fetch_page, FETCH_SIZE)
+                            .await,
+                    )
+                });
+            }
+            for (idx, result) in futures::future::join_all(futures).await {
+                let chunk = result?;
+                fetch_pages[idx] += 1;
+                if chunk.is_empty() {
+                    exhausted[idx] = true;
+                }
+                per_tag[idx].extend(chunk);
+            }
+            if exhausted.iter().all(|&done| done) || combine(&per_tag).len() >= needed {
+                break;
+            }
+        }
+        let merged = combine(&per_tag);
+        let start = (page * PAGE_SIZE) as usize;
+        if start >= merged.len() {
+            return Ok(Vec::new());
+        }
+        Ok(merged.into_iter().skip(start).take(PAGE_SIZE as usize).collect())
+    }
+
     pub(crate) async fn discover(&self, type_id: Option<i64>) -> AppResult<DiscoverFeed> {
         if let Some(type_id) = type_id {
             // `type_id` 是小说分类编号，不是作品编号，校验消息要说明分类。

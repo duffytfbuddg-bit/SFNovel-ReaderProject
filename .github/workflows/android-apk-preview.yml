@@ -1,0 +1,136 @@
+name: Android APK preview
+
+on:
+  push:
+    branches:
+      - feature/google-translate-reader-epub
+
+permissions:
+  contents: write
+
+env:
+  OCR_MODEL_URL: https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx
+  OCR_MODEL_SHA256: 6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884
+
+jobs:
+  android-apk:
+    name: Build and publish arm64 APK preview
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Download OCR recognition model
+        shell: bash
+        run: |
+          model_path=src-tauri/resources/ocr-models/PP-OCRv6_rec_small.onnx
+          mkdir -p "$(dirname "$model_path")"
+          curl --fail --location --retry 3 --retry-all-errors --output "$model_path" "$OCR_MODEL_URL"
+          echo "$OCR_MODEL_SHA256  $model_path" | sha256sum --check --status
+
+      - name: Configure Android signing
+        id: signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          key_path=src-tauri/gen/android/sf-novel-flow-release.jks
+          properties_path=src-tauri/gen/android/keystore.properties
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" ]]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key_path"
+            keytool -list -keystore "$key_path" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias sf-novel-flow >/dev/null
+            password="$ANDROID_KEYSTORE_PASSWORD"
+            mode="repository-keystore"
+          else
+            password="$(openssl rand -hex 24)"
+            keytool -genkeypair -v -keystore "$key_path" -storetype JKS \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias sf-novel-flow -storepass "$password" -keypass "$password" \
+              -dname "CN=SF Novel Flow CI Preview, OU=CI, O=SF Novel Flow, L=Unknown, ST=Unknown, C=US"
+            mode="temporary-ci-keystore"
+          fi
+          cat > "$properties_path" <<EOF
+          storeFile=sf-novel-flow-release.jks
+          storePassword=$password
+          keyAlias=sf-novel-flow
+          keyPassword=$password
+          EOF
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+      - name: Build arm64 APK
+        run: npx tauri android build --apk --target aarch64 --ci
+
+      - name: Verify and stage APK
+        id: apk
+        shell: bash
+        run: |
+          mapfile -t apks < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' | sort)
+          if [[ "${#apks[@]}" -eq 0 ]]; then
+            echo "No APK was produced by the Android build."
+            exit 1
+          fi
+          mkdir -p dist-apk
+          for apk in "${apks[@]}"; do
+            cp "$apk" "dist-apk/SFNovel-Flow-$(basename "$apk")"
+          done
+          printf 'files<<EOF\n' >> "$GITHUB_OUTPUT"
+          printf '%s\n' dist-apk/*.apk >> "$GITHUB_OUTPUT"
+          printf 'EOF\n' >> "$GITHUB_OUTPUT"
+
+      - name: Publish APK preview release
+        uses: softprops/action-gh-release@v3.0.5
+        with:
+          tag_name: android-preview-${{ github.sha }}
+          target_commitish: ${{ github.sha }}
+          name: SF Novel Flow Android APK preview (${{ github.sha }})
+          prerelease: true
+          draft: false
+          make_latest: false
+          files: dist-apk/*.apk
+          fail_on_unmatched_files: true
+          body: |
+            Android arm64 APK preview built from branch `feature/google-translate-reader-epub`.
+
+            Commit: ${{ github.sha }}
+            Signing mode: ${{ steps.signing.outputs.mode }}
+
+            ${{ steps.signing.outputs.mode == 'repository-keystore' && 'Signed with this fork’s configured Android release keystore; it should be compatible with installs signed by that same key.' || 'Signed with a temporary CI keystore. This build is for testing only and cannot update an install signed with another key; uninstall the old app before installing this preview.' }}
+
+            This is a prerelease for testing the Google Translation integration, not a stable release.
+
+      - name: Remove signing files
+        if: always()
+        shell: bash
+        run: rm -f src-tauri/gen/android/keystore.properties src-tauri/gen/android/sf-novel-flow-release.jks

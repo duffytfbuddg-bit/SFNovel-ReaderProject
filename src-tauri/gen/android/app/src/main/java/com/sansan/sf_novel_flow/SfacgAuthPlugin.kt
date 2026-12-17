@@ -472,7 +472,7 @@ class SfacgAuthPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private companion object {
-        val SFACG_COOKIE_URLS = arrayOf("https://book.sfacg.com/", "https://api.sfacg.com/", "https://m.sfacg.com/login")
+        val SFACG_COOKIE_URLS = arrayOf("https://book.sfacg.com/", "https://api.sfacg.com/", "https://m.sfacg.com/login", "https://passport.sfacg.com/", "https://proxypassport.sfacg.com/")
         const val SESSION_MAX_AGE = 30 * 24 * 60 * 60
         const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
     }

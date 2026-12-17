@@ -182,7 +182,7 @@ fn parse_bookshelf(response: &Value) -> Result<PublicShelf, AppApiError> {
     let mut items = Vec::new();
     let dropped = Cell::new(0usize);
     for pocket in pockets {
-        let name = json_text_field(pocket, &["name"]).unwrap_or_else(|| "未分类".to_string());
+        let name = json_text_field(pocket, &["name"]).unwrap_or_else(|| "Uncategorized".to_string());
         if !categories.contains(&name) {
             categories.push(name.clone());
         }

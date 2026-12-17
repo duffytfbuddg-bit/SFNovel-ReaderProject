@@ -86,7 +86,7 @@ export function createAuthDesk(notify: Notify) {
         clearAccountProfileCache();
         accountProfileError.value = nativeErrorMessage(
           error,
-          "读取账户资料失败",
+          "Failed to read account info",
         );
         await refreshAuthStatus();
         return false;
@@ -110,9 +110,9 @@ export function createAuthDesk(notify: Notify) {
         password,
       });
       await loadAccountProfile(true);
-      notify("App 登录已连接");
+      notify("App login connected");
     } catch (error) {
-      notify(nativeErrorMessage(error, "SF 账号密码登录失败"), "error");
+      notify(nativeErrorMessage(error, "SF account password login failed"), "error");
     } finally {
       loginBusy.value = false;
     }
@@ -130,12 +130,12 @@ export function createAuthDesk(notify: Notify) {
   async function loginWithCookie(payload: string) {
     const { cookie, deviceId } = parseLoginCredentials(payload);
     if (!cookie) {
-      notify("请粘贴导出的登录凭据 JSON");
+      notify("Paste the exported login credentials JSON");
       return;
     }
     const kind = credentialKind(cookie);
     if (!kind) {
-      notify("Cookie错误，无法判断登录类型", "warning");
+      notify("Invalid cookie; cannot determine login type", "warning");
       return;
     }
     loginBusy.value = true;
@@ -146,15 +146,15 @@ export function createAuthDesk(notify: Notify) {
       });
       if (!(await loadAccountProfile(true))) {
         notify(
-          accountProfileError.value || "登录凭据已失效，请重新获取",
+          accountProfileError.value || "Login credentials expired. Please get new ones.",
           "error",
         );
         return;
       }
       credentialsTab.value = kind;
-      notify(kind === "web" ? "网站登录已连接" : "App 登录已连接");
+      notify(kind === "web" ? "Website login connected" : "App login connected");
     } catch (error) {
-      notify(nativeErrorMessage(error, "凭据登录失败"), "error");
+      notify(nativeErrorMessage(error, "Credential login failed"), "error");
     } finally {
       loginBusy.value = false;
     }
@@ -169,10 +169,10 @@ export function createAuthDesk(notify: Notify) {
   async function consumeDeliveredLogin() {
     try {
       if (await invoke<boolean>("consume_delivered_login")) {
-        notify("已从官方 App 同步登录");
+        notify("Login synced from the official app");
       }
     } catch (error) {
-      notify(nativeErrorMessage(error, "同步登录失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to sync login"), "error");
     }
   }
 
@@ -191,9 +191,9 @@ export function createAuthDesk(notify: Notify) {
         { kind },
       );
       await writeClipboard(formatLoginCredentials(credentials));
-      notify(kind === "web" ? "网站登录凭据已复制" : "App 登录凭据已复制");
+      notify(kind === "web" ? "Website login credentials copied" : "App login credentials copied");
     } catch (error) {
-      notify(nativeErrorMessage(error, "复制失败"), "error");
+      notify(nativeErrorMessage(error, "Copy failed"), "error");
     }
   }
 
@@ -203,17 +203,17 @@ export function createAuthDesk(notify: Notify) {
       await invoke<void>("start_official_login");
       const result = await invoke<AuthStatus>("auth_status");
       if (!result.authenticated) {
-        notify("未检测到官方登录会话");
+        notify("No official login session found");
         return;
       }
       auth.value = result;
       if (!(await loadAccountProfile(true))) {
-        notify(accountProfileError.value || "网页登录会话已失效", "error");
+        notify(accountProfileError.value || "Web login session expired", "error");
         return;
       }
-      notify("网站登录已连接");
+      notify("Website login connected");
     } catch (error) {
-      notify(nativeErrorMessage(error, "无法打开官方登录窗口"), "error");
+      notify(nativeErrorMessage(error, "Failed to open the official login window"), "error");
     } finally {
       loginBusy.value = false;
     }
@@ -231,9 +231,9 @@ export function createAuthDesk(notify: Notify) {
       signinOpen.value = false;
       credentialsOpen.value = false;
       clearAccountProfileCache();
-      notify("已清除本地登录会话");
+      notify("Local login session cleared");
     } catch {
-      notify("退出登录失败", "error");
+      notify("Failed to sign out", "error");
     }
   }
 
@@ -248,9 +248,9 @@ export function createAuthDesk(notify: Notify) {
         accountOpen.value = false;
         signinOpen.value = false;
       }
-      notify("App 登录已退出，网站登录不受影响");
+      notify("App login signed out; website login unaffected");
     } catch (error) {
-      notify(nativeErrorMessage(error, "退出 App 登录失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to sign out of app login"), "error");
     }
   }
 
@@ -263,9 +263,9 @@ export function createAuthDesk(notify: Notify) {
         clearAccountProfileCache();
         accountOpen.value = false;
       }
-      notify("网站登录已退出，App 登录不受影响");
+      notify("Website login signed out; app login unaffected");
     } catch (error) {
-      notify(nativeErrorMessage(error, "退出网站登录失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to sign out of website login"), "error");
     }
   }
 
@@ -305,7 +305,7 @@ export function createAuthDesk(notify: Notify) {
    */
   function requireAudioPlaybackAccess() {
     if (auth.value.appAuthenticated) return true;
-    notify("音频地址为空，请登录 App 凭证后播放", "warning");
+    notify("Audio URL is empty. Sign in with app credentials to play.", "warning");
     return false;
   }
 

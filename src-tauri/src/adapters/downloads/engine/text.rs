@@ -8,7 +8,9 @@ use super::prepare::{announce_started, format_skipped, prepare_book, BookSetup};
 use super::{finish, JobContext};
 use crate::adapters::downloads::registry;
 use crate::adapters::downloads::DownloadState;
-use crate::adapters::media::{recognize_vip_chapter, split_inline_images, InlineSegment};
+use crate::adapters::media::{
+    fetch_remote_image, image_extension, recognize_vip_chapter, split_inline_images, InlineSegment,
+};
 use crate::adapters::ocr::relative_book_path;
 use crate::adapters::sfacg::source::SfSource;
 use crate::adapters::storage::{
@@ -62,33 +64,13 @@ async fn materialize_chapter_images(
         };
 
         image_index += 1;
-        let response = source
-            .asset_request(url, &referer, "image/avif,image/webp,image/*,*/*;q=0.8")
-            .send()
-            .await
-            .map_err(|error| AppError::upstream(format!("无法下载章节图片 {image_index}：{error}")))?
-            .error_for_status()
-            .map_err(|error| AppError::upstream(format!("章节图片 {image_index} 下载被拒绝：{error}")))?;
-        let extension = match response
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.split(';').next())
-            .map(str::trim)
-        {
-            Some("image/png") => "png",
-            Some("image/gif") => "gif",
-            Some("image/webp") => "webp",
-            Some("image/avif") => "avif",
-            _ => "jpeg",
-        };
-        let file_name = format!("chapter-{chapter_id}-{image_index}.{extension}");
-        let target = image_directory.join(&file_name);
-        let payload = response
-            .bytes()
+        let image = fetch_remote_image(source, url, &referer, None)
             .await
             .map_err(|error| AppError::upstream(format!("无法读取章节图片 {image_index}：{error}")))?;
-        replace_file(&target, &payload, "章节图片")?;
+        let extension = image_extension(&image.content_type, &image.bytes);
+        let file_name = format!("chapter-{chapter_id}-{image_index}.{extension}");
+        let target = image_directory.join(&file_name);
+        replace_file(&target, &image.bytes, "章节图片")?;
         output.push_str(&format!("![章节插图](imgs/{file_name})"));
     }
 

@@ -10,15 +10,15 @@ const emit = defineEmits<{ close: []; confirm: [] }>();
 <template>
   <ModalShell :open="Boolean(book)" @close="emit('close')">
     <section class="modal glass confirm-modal">
-      <button class="close-button" title="关闭" @click="emit('close')">
+      <button class="close-button" title="Close" @click="emit('close')">
         <X :size="20" /></button
       ><span class="modal-icon danger-icon"><Trash2 :size="22" /></span>
-      <h2>删除本地内容？</h2>
-      <p>《{{ book?.name }}》的本地文件将被删除，此操作无法撤销。</p>
+      <h2>Delete local content？</h2>
+      <p>The local files for {{ book?.name }} will be deleted. This cannot be undone.</p>
       <div class="confirm-actions">
-        <button class="text-button" @click="emit('close')">取消</button
+        <button class="text-button" @click="emit('close')">Cancel</button
         ><button class="danger-button" @click="emit('confirm')">
-          确认删除
+          Confirm delete
         </button>
       </div>
     </section>

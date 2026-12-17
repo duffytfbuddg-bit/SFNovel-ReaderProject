@@ -133,16 +133,16 @@ function submitPayload() {
 <template>
   <ModalShell :open="open" @close="emit('close')">
     <section class="modal glass glass-flat">
-      <button class="close-button" title="关闭" @click="emit('close')">
+      <button class="close-button" title="Close" @click="emit('close')">
         <X :size="20" /></button
       ><span class="modal-icon"><KeyRound :size="22" /></span>
-      <h2>SF 账号连接</h2>
-      <p>App 与网站登录彼此独立，可单独连接。</p>
+      <h2>SF account connection</h2>
+      <p>App and website logins are independent and can be connected separately.</p>
       <div
         class="login-tabs"
         :style="{ '--tab-index': String(tabPosition) }"
         role="tablist"
-        aria-label="登录方式"
+        aria-label="Login method"
       >
         <span class="tab-indicator" aria-hidden="true"></span>
         <button
@@ -153,7 +153,7 @@ function submitPayload() {
           type="button"
           @click="selectTab('app')"
         >
-          App 登录
+          App login
         </button>
         <button
           class="login-tab"
@@ -163,7 +163,7 @@ function submitPayload() {
           type="button"
           @click="selectTab('web')"
         >
-          网站登录
+          Website login
         </button>
       </div>
       <div
@@ -179,8 +179,8 @@ function submitPayload() {
                   ><Smartphone :size="21"
                 /></span>
                 <div class="connection-copy">
-                  <strong>App 登录已连接</strong>
-                  <small>完整功能可用</small>
+                  <strong>App login connected</strong>
+                  <small>Full features available</small>
                 </div>
                 <CircleCheck class="connection-check" :size="20" />
                 <button
@@ -189,18 +189,18 @@ function submitPayload() {
                   :disabled="busy"
                   @click="emit('copyCredentials', 'app')"
                 >
-                  <Copy :size="15" />复制登录凭据
+                  <Copy :size="15" />Copy login credentials
                 </button>
                 <button
                   class="disconnect-button"
                   type="button"
                   @click="emit('logoutApp')"
                 >
-                  <LogOut :size="16" />退出 App 凭证
+                  <LogOut :size="16" />Sign out of app credential
                 </button>
               </div>
               <template v-else-if="pasting">
-                <p>请粘贴复制的凭据Json</p>
+                <p>Paste the copied credentials JSON</p>
                 <form class="login-form" @submit.prevent="submitPayload">
                   <textarea
                     v-model="payloads.app"
@@ -217,7 +217,7 @@ function submitPayload() {
                     :disabled="busy"
                   >
                     <LoaderCircle v-if="busy" class="spin" :size="18" />{{
-                      busy ? "正在连接" : "连接登录"
+                      busy ? "Connecting" : "Connect login"
                     }}
                   </button>
                 </form>
@@ -226,22 +226,22 @@ function submitPayload() {
                   type="button"
                   @click="pasting = false"
                 >
-                  <ArrowLeft :size="14" />返回密码登录
+                  <ArrowLeft :size="14" />Back to password login
                 </button>
               </template>
               <template v-else>
-                <p>连接 App 凭证获取完整功能，但可能触发风控。</p>
+                <p>Connect app credentials for full features. This may trigger risk control.</p>
                 <form class="login-form" @submit.prevent="submitPassword">
                   <input
                     v-model="username"
                     autocomplete="username"
-                    placeholder="账号"
+                    placeholder="Account"
                     required
                   />
                   <input
                     v-model="password"
                     autocomplete="current-password"
-                    placeholder="密码"
+                    placeholder="Password"
                     type="password"
                     required
                   />
@@ -251,7 +251,7 @@ function submitPayload() {
                     :disabled="busy"
                   >
                     <LoaderCircle v-if="busy" class="spin" :size="18" />{{
-                      busy ? "正在连接" : "连接 App 登录"
+                      busy ? "Connecting" : "Connect app login"
                     }}
                   </button>
                 </form>
@@ -260,7 +260,7 @@ function submitPayload() {
                   type="button"
                   @click="pasting = true"
                 >
-                  <ClipboardPaste :size="14" />通过Cookie登录
+                  <ClipboardPaste :size="14" />Log in via cookies
                 </button>
               </template>
             </template>
@@ -269,8 +269,8 @@ function submitPayload() {
               <div v-if="auth.webAuthenticated" class="connected-state">
                 <span class="connection-icon web"><Globe2 :size="21" /></span>
                 <div class="connection-copy">
-                  <strong>网站登录已连接</strong>
-                  <small>小说、书架等基础功能可用</small>
+                  <strong>Website login connected</strong>
+                  <small>Novel and bookshelf basics available</small>
                 </div>
                 <CircleCheck class="connection-check" :size="20" />
                 <button
@@ -279,18 +279,18 @@ function submitPayload() {
                   :disabled="busy"
                   @click="emit('copyCredentials', 'web')"
                 >
-                  <Copy :size="15" />复制登录凭据
+                  <Copy :size="15" />Copy login credentials
                 </button>
                 <button
                   class="disconnect-button"
                   type="button"
                   @click="emit('logoutWeb')"
                 >
-                  <LogOut :size="16" />退出网站凭证
+                  <LogOut :size="16" />Sign out of website credential
                 </button>
               </div>
               <template v-else-if="pasting">
-                <p>请粘贴复制的凭据Json</p>
+                <p>Paste the copied credentials JSON</p>
                 <form class="login-form" @submit.prevent="submitPayload">
                   <textarea
                     v-model="payloads.web"
@@ -307,7 +307,7 @@ function submitPayload() {
                     :disabled="busy"
                   >
                     <LoaderCircle v-if="busy" class="spin" :size="18" />{{
-                      busy ? "正在连接" : "连接登录"
+                      busy ? "Connecting" : "Connect login"
                     }}
                   </button>
                 </form>
@@ -316,18 +316,18 @@ function submitPayload() {
                   type="button"
                   @click="pasting = false"
                 >
-                  <ArrowLeft :size="14" />返回网站登录
+                  <ArrowLeft :size="14" />Back to website login
                 </button>
               </template>
               <template v-else>
-                <p>用于小说，书架等基础功能的访问。</p>
+                <p>For accessing novel and bookshelf basics.</p>
                 <button
                   class="primary-button full"
                   :disabled="busy"
                   @click="emit('browserLogin')"
                 >
                   <LoaderCircle v-if="busy" class="spin" :size="18" />{{
-                    busy ? "正在等待官方登录" : "连接网站登录"
+                    busy ? "Waiting for official login" : "Connect website login"
                   }}
                 </button>
                 <button
@@ -335,7 +335,7 @@ function submitPayload() {
                   type="button"
                   @click="pasting = true"
                 >
-                  <ClipboardPaste :size="14" />通过Cookie登录
+                  <ClipboardPaste :size="14" />Log in via cookies
                 </button>
               </template>
             </template>

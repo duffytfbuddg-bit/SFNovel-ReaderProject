@@ -16,12 +16,12 @@ export function formatMetric(value?: number): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "--";
   const absolute = Math.abs(value);
   if (absolute >= 100_000_000) {
-    return `${trimMetric(value / 100_000_000)}亿`;
+    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
   }
   if (absolute >= 10_000) {
-    return `${trimMetric(value / 10_000)}万`;
+    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
   }
-  return Math.round(value).toLocaleString("zh-CN");
+  return Math.round(value).toLocaleString("en-US");
 }
 
 /** 评分对应的色调类名，用于详情页分数徽标。 */
@@ -37,16 +37,16 @@ export function scoreToneClass(value?: number): string {
 export function formatSourceDate(value?: string): string {
   if (!value) return "--";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("zh-CN");
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("en-US");
 }
 
 /** 列表里的「几月几日」，缺失或无法解析时统一显示「未知时间」。 */
 export function formatMonthDay(value?: string): string {
-  if (!value) return "未知时间";
+  if (!value) return "Unknown time";
   const date = new Date(value);
   return Number.isNaN(date.getTime())
-    ? "未知时间"
-    : new Intl.DateTimeFormat("zh-CN", {
+    ? "Unknown time"
+    : new Intl.DateTimeFormat("en-US", {
         month: "short",
         day: "numeric",
       }).format(date);

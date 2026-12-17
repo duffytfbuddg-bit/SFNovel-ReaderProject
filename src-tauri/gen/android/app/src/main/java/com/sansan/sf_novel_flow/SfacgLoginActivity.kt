@@ -125,6 +125,10 @@ class SfacgLoginActivity : AppCompatActivity() {
                     container.removeView(window)
                     extraWebViews.remove(window)
                     window.destroy()
+                    // Facebook 等 OAuth 回调页常以 window.close() 自行关闭弹窗，
+                    // 其 Cookie 可能在该页 onPageFinished 之前就已写入；弹窗关闭时再查一次，
+                    // 避免主页面因从未重新加载而错过已完成的登录。
+                    finishIfSessionCookieExists()
                 }
             }
         }
@@ -137,6 +141,11 @@ class SfacgLoginActivity : AppCompatActivity() {
      */
     private fun finishWhenSessionCookieExists(url: String) {
         if (!isSfacgHost(Uri.parse(url).host)) return
+        finishIfSessionCookieExists()
+    }
+
+    /** Cookie 已就绪时关闭登录页；供页面加载完成与 OAuth 弹窗自行关闭时共用检查。 */
+    private fun finishIfSessionCookieExists() {
         if (sessionCookieValue() == null) return
         CookieManager.getInstance().flush()
         setResult(Activity.RESULT_OK)
@@ -145,12 +154,17 @@ class SfacgLoginActivity : AppCompatActivity() {
 
     /** 读取有效的 .SFCommunity 值；Cookie 删除留下的空值不算已登录。 */
     private fun sessionCookieValue(): String? {
-        val cookie = CookieManager.getInstance().getCookie("https://book.sfacg.com/") ?: return null
-        for (part in cookie.split(";")) {
-            val pair = part.trim()
-            if (!pair.startsWith(".SFCommunity=")) continue
-            val value = pair.removePrefix(".SFCommunity=")
-            if (value.isNotEmpty()) return value
+        // Facebook 回调在 proxypassport 主机上，只查 book 域会漏掉主机 Cookie；
+        // QQ/微信回调在 passport 主机上。逐个 SF 主机查一遍再判定。
+        val manager = CookieManager.getInstance()
+        for (url in SESSION_COOKIE_URLS) {
+            val cookie = manager.getCookie(url) ?: continue
+            for (part in cookie.split(";")) {
+                val pair = part.trim()
+                if (!pair.startsWith(".SFCommunity=")) continue
+                val value = pair.removePrefix(".SFCommunity=")
+                if (value.isNotEmpty()) return value
+            }
         }
         return null
     }
@@ -181,5 +195,13 @@ class SfacgLoginActivity : AppCompatActivity() {
         /** 与 Rust 侧 `SF_WEB_USER_AGENT` 一致的桌面浏览器 UA，只作用于登录 WebView。 */
         const val DESKTOP_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+        /** .SFCommunity 可能落点的 SF 主机（Facebook 回调在 proxypassport，其余在 passport）。 */
+        val SESSION_COOKIE_URLS = arrayOf(
+            "https://book.sfacg.com/",
+            "https://api.sfacg.com/",
+            "https://passport.sfacg.com/",
+            "https://proxypassport.sfacg.com/",
+            "https://m.sfacg.com/",
+        )
     }
 }

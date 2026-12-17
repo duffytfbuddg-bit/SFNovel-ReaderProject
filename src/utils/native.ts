@@ -1,4 +1,4 @@
-import { convertFileSrc, isTauri } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 
 /**
  * 本地文件在 WebView 中的可访问地址。
@@ -37,4 +37,17 @@ export function messageOf(error: unknown, fallback: string) {
 export function nativeErrorMessage(error: unknown, fallback: string) {
   console.error(`[SF Novel Flow] ${fallback}`, error);
   return messageOf(error, fallback);
+}
+
+/**
+ * 写入系统剪贴板；WebView 异步剪贴板不可用时交给原生实现。
+ *
+ * @param text 要复制的文本
+ */
+export async function copyTextToClipboard(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    await invoke("copy_to_clipboard", { text });
+  }
 }

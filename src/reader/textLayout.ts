@@ -11,6 +11,8 @@
 
 /** 可视为空白的字符（含全角空格）。 */
 const SPACE_PATTERN = /[ \t\u3000]/;
+/** 整段皆为空白的 token（行首丢弃用，必须锚定，否则带尾随空格的英文单词会被误丢）。 */
+const ALL_SPACE_PATTERN = /^[ \t\u3000]+$/;
 
 /** 拉丁单词字符：字母与数字。 */
 const WORD_PATTERN = /[A-Za-z0-9]/;
@@ -34,7 +36,7 @@ export function measureContext(): CanvasRenderingContext2D {
   if (!sharedContext) {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("无法创建用于文本测量的 Canvas 上下文");
+    if (!ctx) throw new Error("Failed to create a Canvas context for text measurement");
     sharedContext = ctx;
   }
   return sharedContext;
@@ -98,7 +100,7 @@ export function wrapLine(
 
   for (const token of tokenize(text)) {
     // 丢弃行首空白，避免折行后出现缩进错位。
-    if (line === "" && SPACE_PATTERN.test(token)) continue;
+    if (line === "" && ALL_SPACE_PATTERN.test(token)) continue;
     const tokenWidth = ctx.measureText(token).width;
     if (lineWidth + tokenWidth <= maxWidth) {
       line += token;

@@ -40,6 +40,9 @@ pub(crate) struct SearchNovel {
     /// 作品是否已完结。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) is_finish: Option<bool>,
+    /// 签约状态原文："VIP"（付费签约）、"签约"（免费签约）或 "普通"。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) sign_status: Option<String>,
     /// 作品评分。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) score: Option<f64>,
@@ -159,6 +162,39 @@ pub(crate) struct BookCommentReplyPage {
     pub(crate) has_more: bool,
 }
 
+/// 带编号的系统标签引用；编号缺失时只能按名称搜索。
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct NovelTagRef {
+    /// 系统标签编号；旧数据只有名称时缺失。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) id: Option<i64>,
+    /// 标签名称。
+    pub(crate) name: String,
+}
+
+/// 标签页组合选择中的一个系统标签。
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TagSelection {
+    /// 系统标签编号。
+    pub(crate) id: i64,
+    /// 标签名称。
+    pub(crate) name: String,
+}
+
+/// 系统标签详情（标签页头部的名称与作品总数）。
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SysTagDetail {
+    /// 系统标签编号。
+    pub(crate) id: i64,
+    /// 标签名称。
+    pub(crate) tag_name: String,
+    /// 该分类下的作品总数。
+    pub(crate) novel_count: i64,
+}
+
 /// 章节选择视图使用的公开作品详细元数据。
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -183,6 +219,12 @@ pub(crate) struct NovelDetail {
     /// 作品标签。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) tags: Option<Vec<String>>,
+    /// 作品分类编号；用于系统标签的作品列表查询。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) type_id: Option<i64>,
+    /// 带编号的标签引用；与 tags 同源，编号可能缺失。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tag_refs: Option<Vec<NovelTagRef>>,
     /// 作品评分。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) score: Option<f64>,

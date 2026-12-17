@@ -25,7 +25,7 @@ export function renderPage(
   canvas.width = Math.max(1, Math.round(viewport.width * dpr));
   canvas.height = Math.max(1, Math.round(viewport.height * dpr));
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("无法创建页面渲染 Canvas 上下文");
+  if (!ctx) throw new Error("Failed to create a page rendering Canvas context");
 
   ctx.scale(dpr, dpr);
   ctx.fillStyle = style.background;

@@ -7,7 +7,7 @@ use std::time::Duration;
 use tauri::AppHandle;
 
 const LATEST_RELEASE_API: &str =
-    "https://api.github.com/repos/Mios-dream/SFNovel-ReaderProject/releases/latest";
+    "https://api.github.com/repos/duffytfbuddg-bit/SFNovel-ReaderProject/releases/latest";
 
 #[derive(Deserialize)]
 struct Release {

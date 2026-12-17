@@ -57,6 +57,7 @@ export function paginateText(options: PaginateOptions): ReaderPage[] {
   const headingMargin = style.fontSize * HEADING_MARGIN_RATIO;
   const imageMargin = style.fontSize * IMAGE_MARGIN_RATIO;
   const { padding } = style;
+  const paragraphGap = style.paragraphGap ?? 0;
   const contentWidth = Math.max(1, viewport.width - padding.left - padding.right);
   const contentHeight = Math.max(
     1,
@@ -100,18 +101,39 @@ export function paginateText(options: PaginateOptions): ReaderPage[] {
 
   for (const part of parts) {
     if (part.type === "text") {
-      const lines = wrapParagraph(ctx, part.value, contentWidth, bodyFont);
-      for (const line of lines) {
-        ensureRoom(lineHeight);
-        items.push({
-          type: "text",
-          text: line,
-          x: padding.left,
-          y: padding.top + cursor,
-          font: bodyFont,
-          color: style.color,
-        });
-        cursor += lineHeight;
+      if (paragraphGap > 0) {
+        // 英文模式：每个逻辑行即一个段落，段后加段落间距；空行跳过，
+        // 避免段落分隔退化成与普通行距相同的空白行。
+        for (const logicalLine of part.value.split(/\r?\n/)) {
+          if (logicalLine === "") continue;
+          for (const line of wrapLine(ctx, logicalLine, contentWidth, bodyFont)) {
+            ensureRoom(lineHeight);
+            items.push({
+              type: "text",
+              text: line,
+              x: padding.left,
+              y: padding.top + cursor,
+              font: bodyFont,
+              color: style.color,
+            });
+            cursor += lineHeight;
+          }
+          cursor += paragraphGap;
+        }
+      } else {
+        const lines = wrapParagraph(ctx, part.value, contentWidth, bodyFont);
+        for (const line of lines) {
+          ensureRoom(lineHeight);
+          items.push({
+            type: "text",
+            text: line,
+            x: padding.left,
+            y: padding.top + cursor,
+            font: bodyFont,
+            color: style.color,
+          });
+          cursor += lineHeight;
+        }
       }
       continue;
     }

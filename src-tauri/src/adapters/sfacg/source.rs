@@ -240,6 +240,44 @@ impl RemoteGateway for SfSource {
             .map_err(AppError::from)
     }
 
+    async fn sys_tag_detail(&self, type_id: i64, sys_tag_id: i64) -> AppResult<crate::domain::catalog::SysTagDetail> {
+        self.app_client
+            .sys_tag_detail(type_id, sys_tag_id)
+            .await
+            .map_err(AppError::from)
+    }
+
+    async fn sys_tag_list(&self, type_id: i64) -> AppResult<Vec<crate::domain::catalog::SysTagDetail>> {
+        self.app_client
+            .sys_tag_list(type_id)
+            .await
+            .map_err(AppError::from)
+    }
+
+    async fn novels_by_tag(
+        &self,
+        _type_id: i64,
+        sys_tag_id: i64,
+        _tag_name: &str,
+        sort: &str,
+        page: i64,
+        size: i64,
+    ) -> AppResult<Vec<SearchNovel>> {
+        // 与官方标签页一致：type 0 精确成员接口 + sort/filter 区分四页签。
+        // Keyword search membership/order both differ from the official tag
+        // page, so every sort goes through the exact endpoint now.
+        let (sort_key, filter) = match sort {
+            "fav" => ("bookmark", "all"),
+            "finished" => ("latest", "finish"),
+            "hot" => ("viewtimes", "all"),
+            _ => ("latest", "all"),
+        };
+        self.app_client
+            .novels_by_sys_tag(sys_tag_id, sort_key, filter, page, size)
+            .await
+            .map_err(AppError::from)
+    }
+
     async fn discover(&self, type_id: Option<i64>) -> AppResult<DiscoverFeed> {
         self.app_client
             .get_discover_feed(type_id)

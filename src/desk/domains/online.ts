@@ -269,7 +269,7 @@ export function createOnlineDesk({ notify }: OnlineDeskOptions) {
 
   async function loadDirectory(force = false) {
     const book = onlineBook.value;
-    if (!book) throw new Error("未选择在线作品");
+    if (!book) throw new Error("No online book selected");
     const key = directoryKey(book, onlineMode.value);
     if (!force && loadedDirectoryKey === key) return;
     const generation = cacheGeneration;
@@ -286,7 +286,7 @@ export function createOnlineDesk({ notify }: OnlineDeskOptions) {
       loadedDirectoryKey = key;
     } catch (error) {
       if (generation === cacheGeneration && requestId === directoryRequestId)
-        directoryError.value = nativeErrorMessage(error, "读取在线目录失败");
+        directoryError.value = nativeErrorMessage(error, "Failed to read online contents");
       throw error;
     } finally {
       if (requestId === directoryRequestId) directoryLoading.value = false;
@@ -371,7 +371,7 @@ export function createOnlineDesk({ notify }: OnlineDeskOptions) {
       chapterId,
       async () => {
         const book = onlineBook.value;
-        if (!book) throw new Error("未选择在线作品");
+        if (!book) throw new Error("No online book selected");
         const payload = await invoke<OnlineTextChapter>(
           "load_online_text_chapter",
           { novelId: book.novelId, chapterId },
@@ -405,7 +405,7 @@ export function createOnlineDesk({ notify }: OnlineDeskOptions) {
       void prefetchOnlineTextNeighbors(chapterId);
     } catch (error) {
       if (generation === cacheGeneration && request === textOpenRequest) {
-        chapterError.value = nativeErrorMessage(error, "读取在线章节失败");
+        chapterError.value = nativeErrorMessage(error, "Failed to read online chapter");
         notify(chapterError.value, "error");
       }
     } finally {
@@ -435,12 +435,12 @@ export function createOnlineDesk({ notify }: OnlineDeskOptions) {
       chapterId,
       async () => {
         const book = onlineBook.value;
-        if (!book) throw new Error("未选择在线作品");
+        if (!book) throw new Error("No online book selected");
         const chapter = comicChapters.value.find((item) => item.id === chapterId);
         return invoke<OnlineComicChapter>("load_online_comic_chapter", {
           comicId: book.novelId,
           chapterId,
-          chapterTitle: chapter?.title || `章节 ${chapterId}`,
+          chapterTitle: chapter?.title || `Chapter ${chapterId}`,
           sourcePath: book.sourcePath,
         });
       },
@@ -462,7 +462,7 @@ export function createOnlineDesk({ notify }: OnlineDeskOptions) {
       pendingChapterId.value = chapterId;
     } catch (error) {
       if (generation === cacheGeneration && request === comicOpenRequest) {
-        chapterError.value = nativeErrorMessage(error, "读取在线漫画失败");
+        chapterError.value = nativeErrorMessage(error, "Failed to read online comic");
         notify(chapterError.value, "error");
       }
     } finally {
@@ -476,11 +476,11 @@ export function createOnlineDesk({ notify }: OnlineDeskOptions) {
       audioTrackRequests,
       chapterId,
       async () => {
-        if (!onlineBook.value) throw new Error("未选择在线作品");
+        if (!onlineBook.value) throw new Error("No online book selected");
         const chapter = audioChapters.value.find((item) => item.id === chapterId);
         return invoke<OnlineAudioTrack>("load_online_audio_track", {
           chapterId,
-          chapterTitle: chapter?.title || `章节 ${chapterId}`,
+          chapterTitle: chapter?.title || `Chapter ${chapterId}`,
           chapterVolume: chapter?.volume || "",
         });
       },
@@ -507,7 +507,7 @@ export function createOnlineDesk({ notify }: OnlineDeskOptions) {
       return payload;
     } catch (error) {
       if (generation === cacheGeneration && request === audioOpenRequest) {
-        chapterError.value = nativeErrorMessage(error, "读取在线音频失败");
+        chapterError.value = nativeErrorMessage(error, "Failed to read online audio");
         notify(chapterError.value, "error");
       }
       return undefined;

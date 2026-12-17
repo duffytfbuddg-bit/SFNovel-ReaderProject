@@ -50,13 +50,13 @@ const defaultAudioPreferences = {
   autoPlayNext: true,
 };
 const sleepTimerOptions = [
-  { kind: "chapters", amount: 1, label: "播放完 1 章" },
-  { kind: "chapters", amount: 2, label: "播放完 2 章" },
-  { kind: "chapters", amount: 3, label: "播放完 3 章" },
-  { kind: "minutes", amount: 30, label: "播放 30 分钟" },
-  { kind: "minutes", amount: 60, label: "播放 1 小时" },
-  { kind: "minutes", amount: 120, label: "播放 2 小时" },
-  { kind: "minutes", amount: 180, label: "播放 3 小时" },
+  { kind: "chapters", amount: 1, label: "Stop after 1 chapter" },
+  { kind: "chapters", amount: 2, label: "Stop after 2 chapters" },
+  { kind: "chapters", amount: 3, label: "Stop after 3 chapters" },
+  { kind: "minutes", amount: 30, label: "Play for 30 minutes" },
+  { kind: "minutes", amount: 60, label: "Play for 1 hour" },
+  { kind: "minutes", amount: 120, label: "Play for 2 hours" },
+  { kind: "minutes", amount: 180, label: "Play for 3 hours" },
 ] as const;
 type AudioPlayerPreferences = typeof defaultAudioPreferences;
 type SleepTimerOption = (typeof sleepTimerOptions)[number];
@@ -98,14 +98,14 @@ const router = useRouter();
 const online = computed(() => workspace.readerSource.value === "online");
 const bookName = computed(() =>
   online.value
-    ? reading.onlineBook.value?.novelName || "在线有声书"
+    ? reading.onlineBook.value?.novelName || "Online audiobook"
     : library.localBook.value?.audio?.title ||
       library.localBook.value?.name ||
-      "本地有声书",
+      "Local audiobook",
 );
 const author = computed(() =>
   online.value
-    ? reading.onlineBook.value?.authorName || "未知作者"
+    ? reading.onlineBook.value?.authorName || "Unknown author"
     : library.localBook.value?.audio?.author || "",
 );
 const cover = computed(() =>
@@ -153,7 +153,7 @@ watch(
       showToast(error, "error");
       return;
     }
-    if (!count) showToast("暂时没有可播放的章节", "warning");
+    if (!count) showToast("No playable chapters right now", "warning");
   },
   { immediate: true },
 );
@@ -240,12 +240,12 @@ let sleepTimerInterval: number | undefined;
 const sleepTimerLabel = computed(() => {
   const timer = sleepTimer.value;
   if (!timer) return "";
-  if (timer.kind === "chapters") return `${timer.remaining} 章`;
+  if (timer.kind === "chapters") return `${timer.remaining} chapters`;
   if (timer.remaining >= 3600) {
     const hours = Math.ceil(timer.remaining / 3600);
-    return `${hours} 小时`;
+    return `${hours}h`;
   }
-  return `${Math.ceil(timer.remaining / 60)} 分钟`;
+  return `${Math.ceil(timer.remaining / 60)} min`;
 });
 
 function applyAudioPreferences() {
@@ -469,9 +469,9 @@ function formatTimerRemaining(seconds: number) {
   if (seconds >= 3600) {
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
-    return minutes ? `${hours} 小时 ${minutes} 分钟` : `${hours} 小时`;
+    return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
   }
-  return `${Math.ceil(seconds / 60)} 分钟`;
+  return `${Math.ceil(seconds / 60)} min`;
 }
 
 function clearSleepTimer() {
@@ -552,7 +552,7 @@ async function play() {
     playing.value = true;
   } catch (error) {
     playing.value = false;
-    reportError(error, "音频播放失败，请检查音频文件或设备音量");
+    reportError(error, "Audio playback failed. Check the audio file and device volume.");
   } finally {
     startingPlayback.value = false;
   }
@@ -739,7 +739,7 @@ async function retryOnlineAudio(shouldPlay = true) {
     <section class="music-player">
       <div class="player-main">
         <div class="cover-frame" :class="{ playing }">
-          <img v-if="cover" :src="cover" :alt="`${bookName} 封面`" />
+          <img v-if="cover" :src="cover" :alt="`${bookName} cover`" />
           <Headphones v-else :size="66" />
         </div>
         <div class="book-meta">
@@ -747,9 +747,9 @@ async function retryOnlineAudio(shouldPlay = true) {
           <span>{{ author }}</span>
         </div>
         <div class="now-playing">
-          <p>正在播放</p>
-          <h3>{{ currentTrack?.title || "没有可播放的章节" }}</h3>
-          <span>第 {{ trackIndex + 1 }} 章，共 {{ tracks.length }} 章</span>
+          <p>Now playing</p>
+          <h3>{{ currentTrack?.title || "No playable chapters" }}</h3>
+          <span>Chapter {{ trackIndex + 1 }} of {{ tracks.length }}</span>
         </div>
         <audio
           ref="audio"
@@ -768,7 +768,7 @@ async function retryOnlineAudio(shouldPlay = true) {
             :max="duration || 0"
             step="0.1"
             :value="timelinePosition"
-            aria-label="播放进度"
+            aria-label="Playback progress"
             @pointerdown="startSeeking"
             @pointerup="finishSeeking"
             @pointercancel="finishSeeking"
@@ -789,10 +789,10 @@ async function retryOnlineAudio(shouldPlay = true) {
                 :aria-expanded="timerMenuOpen"
                 aria-haspopup="dialog"
                 :aria-label="
-                  sleepTimer ? '播放定时：' + sleepTimerLabel : '播放定时'
+                  sleepTimer ? 'Sleep timer:' + sleepTimerLabel : 'Sleep timer'
                 "
                 :title="
-                  sleepTimer ? '播放定时：' + sleepTimerLabel : '播放定时'
+                  sleepTimer ? 'Sleep timer:' + sleepTimerLabel : 'Sleep timer'
                 "
                 @click="toggleSleepTimerMenu"
               >
@@ -808,7 +808,7 @@ async function retryOnlineAudio(shouldPlay = true) {
                 class="icon-button"
                 :class="{ active: mobileSettingsOpen }"
                 :aria-expanded="mobileSettingsOpen"
-                title="播放设置"
+                title="Playback settings"
                 @click="toggleMobileSettings"
               >
                 <SlidersHorizontal :size="19" />
@@ -817,7 +817,7 @@ async function retryOnlineAudio(shouldPlay = true) {
           </div>
           <div class="playback-controls">
             <button
-              title="上一章"
+              title="Previous chapter"
               :disabled="!tracks.length || playbackLoading"
               @click="previous"
             >
@@ -826,14 +826,14 @@ async function retryOnlineAudio(shouldPlay = true) {
               class="play-button"
               :title="
                 playbackLoading
-                  ? '正在加载音频'
+                  ? 'Loading audio'
                   : online && !currentTrackHref
-                    ? '播放'
+                    ? 'Play'
                     : !currentTrackHref
-                      ? '音频尚未就绪'
+                      ? 'Audio not ready yet'
                       : playing
-                        ? '暂停'
-                        : '播放'
+                        ? 'Pause'
+                        : 'Play'
               "
               :disabled="
                 playbackLoading ||
@@ -851,7 +851,7 @@ async function retryOnlineAudio(shouldPlay = true) {
                 fill="currentColor"
               /></button
             ><button
-              title="下一章"
+              title="Next chapter"
               :disabled="!tracks.length || playbackLoading"
               @click="next"
             >
@@ -866,7 +866,7 @@ async function retryOnlineAudio(shouldPlay = true) {
                 :class="{ active: desktopSettingsOpen }"
                 :aria-expanded="desktopSettingsOpen"
                 aria-haspopup="dialog"
-                title="播放设置"
+                title="Playback settings"
                 @click="toggleDesktopSettings"
               >
                 <SlidersHorizontal :size="19" />
@@ -878,9 +878,9 @@ async function retryOnlineAudio(shouldPlay = true) {
                 :class="{ active: desktopPlaylistOpen }"
                 :aria-expanded="desktopPlaylistOpen"
                 :aria-label="
-                  desktopPlaylistOpen ? '隐藏章节列表' : '显示章节列表'
+                  desktopPlaylistOpen ? 'Hide chapter list' : 'Show chapter list'
                 "
-                :title="desktopPlaylistOpen ? '隐藏章节列表' : '显示章节列表'"
+                :title="desktopPlaylistOpen ? 'Hide chapter list' : 'Show chapter list'"
                 @click="toggleDesktopPlaylist"
               >
                 <ListMusic :size="20" />
@@ -890,7 +890,7 @@ async function retryOnlineAudio(shouldPlay = true) {
               <button
                 class="icon-button"
                 :aria-expanded="playlistOpen"
-                title="章节目录"
+                title="Chapter list"
                 @click="openMobilePlaylist"
               >
                 <ListMusic :size="20" />
@@ -920,17 +920,17 @@ async function retryOnlineAudio(shouldPlay = true) {
       <header>
         <div>
           <small>PLAYBACK TIMER</small>
-          <h3 id="timer-menu-title">播放定时</h3>
+          <h3 id="timer-menu-title">Sleep timer</h3>
         </div>
-        <button title="关闭播放定时" @click="timerMenuOpen = false">
+        <button title="CloseSleep timer" @click="timerMenuOpen = false">
           <X :size="18" />
         </button>
       </header>
       <div class="timer-toggle-row">
         <div>
-          <strong>定时播放</strong>
+          <strong>Sleep timer</strong>
           <small>{{
-            sleepTimer ? `已开启 · ${sleepTimerLabel}后停止` : "开启后自动停止"
+            sleepTimer ? `On: stop after ${sleepTimerLabel}` : "Turn on to stop automatically"
           }}</small>
         </div>
         <button
@@ -938,7 +938,7 @@ async function retryOnlineAudio(shouldPlay = true) {
           :class="{ active: sleepTimer }"
           role="switch"
           :aria-checked="Boolean(sleepTimer)"
-          :aria-label="sleepTimer ? '关闭定时播放' : '开启定时播放'"
+          :aria-label="sleepTimer ? 'Disable sleep timer' : 'Enable sleep timer'"
           @click="toggleSleepTimer"
         >
           <span />
@@ -946,7 +946,7 @@ async function retryOnlineAudio(shouldPlay = true) {
       </div>
       <div class="timer-groups">
         <section class="timer-group">
-          <h4>按集数</h4>
+          <h4>By episode</h4>
           <div class="timer-options">
             <button
               v-for="option in chapterTimerOptions"
@@ -961,7 +961,7 @@ async function retryOnlineAudio(shouldPlay = true) {
           </div>
         </section>
         <section class="timer-group">
-          <h4>按时间</h4>
+          <h4>By time</h4>
           <div class="timer-options">
             <button
               v-for="option in durationTimerOptions"
@@ -977,13 +977,13 @@ async function retryOnlineAudio(shouldPlay = true) {
         </section>
       </div>
       <p v-if="sleepTimer" class="timer-status">
-        将在<span v-if="sleepTimer.kind === 'chapters'"
-          >播放完 {{ sleepTimer.remaining }} 章后</span
+        Will stop after playing<span v-if="sleepTimer.kind === 'chapters'"
+          >playing {{ sleepTimer.remaining }} chapters</span
         ><span v-else>{{ formatTimerRemaining(sleepTimer.remaining) }}</span
-        >停止
+        >
       </p>
       <p v-else class="timer-status">
-        当前选择：{{ sleepTimerSelection.label }}
+        Current selection: {{ sleepTimerSelection.label }}
       </p>
       </section>
     </Transition>
@@ -1001,9 +1001,9 @@ async function retryOnlineAudio(shouldPlay = true) {
       <header>
         <div>
           <small>PLAYER SETTINGS</small>
-          <h3 id="desktop-player-settings-title">播放设置</h3>
+          <h3 id="desktop-player-settings-title">Playback settings</h3>
         </div>
-        <button title="关闭播放设置" @click="desktopSettingsOpen = false">
+        <button title="Close playback settings" @click="desktopSettingsOpen = false">
           <X :size="18" />
         </button>
       </header>
@@ -1015,30 +1015,30 @@ async function retryOnlineAudio(shouldPlay = true) {
           max="1"
           step="0.05"
           :value="volume"
-          aria-label="音量"
+          aria-label="Volume"
           @input="changeVolume"
         />
         <span>{{ Math.round(volume * 100) }}%</span>
       </label>
       <div class="playback-setting-row">
         <div>
-          <strong>自动连播</strong>
-          <small>播放完当前章节后继续下一章</small>
+          <strong>Auto-advance</strong>
+          <small>Automatically continues to the next chapter</small>
         </div>
         <button
           class="settings-switch"
           :class="{ active: autoPlayNext }"
           role="switch"
           :aria-checked="autoPlayNext"
-          :aria-label="autoPlayNext ? '关闭自动连播' : '开启自动连播'"
+          :aria-label="autoPlayNext ? 'Disable auto-advance' : 'Enable auto-advance'"
           @click="toggleAutoPlay"
         >
           <span />
         </button>
       </div>
       <div class="desktop-rate-setting">
-        <span>播放速度</span>
-        <div class="rate-options" aria-label="播放速度">
+        <span>Playback speed</span>
+        <div class="rate-options" aria-label="Playback speed">
           <button
             v-for="rate in playbackRates"
             :key="rate"
@@ -1057,8 +1057,8 @@ async function retryOnlineAudio(shouldPlay = true) {
     >
       <section class="player-drawer mobile-player-settings">
         <div class="drawer-heading">
-          <strong>播放设置</strong>
-          <button title="关闭播放设置" @click="closeMobileDrawers">
+          <strong>Playback settings</strong>
+          <button title="Close playback settings" @click="closeMobileDrawers">
             <X :size="19" />
           </button>
         </div>
@@ -1070,12 +1070,12 @@ async function retryOnlineAudio(shouldPlay = true) {
             max="1"
             step="0.05"
             :value="volume"
-            aria-label="音量"
+            aria-label="Volume"
             @input="changeVolume"
           />
           <span>{{ Math.round(volume * 100) }}%</span>
         </label>
-        <div class="mobile-rate-options" aria-label="播放速度">
+        <div class="mobile-rate-options" aria-label="Playback speed">
           <button
             v-for="rate in playbackRates"
             :key="rate"
@@ -1087,15 +1087,15 @@ async function retryOnlineAudio(shouldPlay = true) {
         </div>
         <div class="playback-setting-row">
           <div>
-            <strong>自动连播</strong>
-            <small>播放完当前章节后继续下一章</small>
+            <strong>Auto-advance</strong>
+            <small>Automatically continues to the next chapter</small>
           </div>
           <button
             class="settings-switch"
             :class="{ active: autoPlayNext }"
             role="switch"
             :aria-checked="autoPlayNext"
-            :aria-label="autoPlayNext ? '关闭自动连播' : '开启自动连播'"
+            :aria-label="autoPlayNext ? 'Disable auto-advance' : 'Enable auto-advance'"
             @click="toggleAutoPlay"
           >
             <span />
@@ -1103,9 +1103,9 @@ async function retryOnlineAudio(shouldPlay = true) {
         </div>
         <button class="mobile-timer-entry" @click="toggleSleepTimerMenu">
           <span>
-            <strong>播放定时</strong>
+            <strong>Sleep timer</strong>
             <small>{{
-              sleepTimer ? `已开启 · ${sleepTimerLabel}` : "未开启"
+              sleepTimer ? `On: ${sleepTimerLabel}` : "Off"
             }}</small>
           </span>
           <TimerOff v-if="sleepTimer" :size="18" /><Timer v-else :size="18" />
@@ -1116,7 +1116,7 @@ async function retryOnlineAudio(shouldPlay = true) {
     <DrawerShell
       :open="playlistOpen || desktopPlaylistOpen"
       align="end"
-      title="章节目录"
+      title="Chapter list"
       :subtitle="bookName"
       :body-ref="setTrackListBody"
       @close="closePlaylistDrawer"
@@ -1124,7 +1124,7 @@ async function retryOnlineAudio(shouldPlay = true) {
     >
       <template #actions>
         <span v-if="tracks.length" class="track-count"
-          >{{ tracks.length }} 章</span
+          >{{ tracks.length }} chapters</span
         >
       </template>
       <div
@@ -1149,18 +1149,18 @@ async function retryOnlineAudio(shouldPlay = true) {
           :title="
             row.track.isVip
               ? row.track.isUnlocked === true
-                ? '已解锁'
-                : 'VIP 章节'
+                ? 'Unlocked'
+                : 'VIP chapter'
               : undefined
           "
           ><LockKeyholeOpen
             v-if="row.track.isVip && row.track.isUnlocked === true"
             :size="14"
-            aria-label="已解锁"
+            aria-label="Unlocked"
           /><LockKeyhole
             v-else-if="row.track.isVip"
             :size="14"
-            aria-label="VIP 章节"
+            aria-label="VIP chapter"
           /><small v-if="row.track.isVip">VIP</small></span
         >
         <Play v-if="row.index === trackIndex && !playing" :size="16" />

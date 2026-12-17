@@ -14,7 +14,7 @@ export type UpdateInfo = {
 };
 
 const RELEASES_URL =
-  "https://github.com/Mios-dream/SFNovel-ReaderProject/releases";
+  "https://github.com/duffytfbuddg-bit/SFNovel-ReaderProject/releases";
 
 type UpdaterDeskOptions = {
   notify: Notify;
@@ -23,7 +23,7 @@ type UpdaterDeskOptions = {
 };
 
 export function createUpdaterDesk({ notify, closeSettings }: UpdaterDeskOptions) {
-  const currentVersion = ref("未知");
+  const currentVersion = ref("Unknown");
   const status = ref<UpdateStatus>("idle");
   const info = ref<UpdateInfo>();
   const error = ref("");
@@ -34,7 +34,7 @@ export function createUpdaterDesk({ notify, closeSettings }: UpdaterDeskOptions)
     try {
       currentVersion.value = await invoke<string>("app_runtime_version");
     } catch {
-      currentVersion.value = "未知";
+      currentVersion.value = "Unknown";
     }
   }
 
@@ -58,13 +58,13 @@ export function createUpdaterDesk({ notify, closeSettings }: UpdaterDeskOptions)
         status.value = "idle";
         if (manual) {
           modalOpen.value = false;
-          notify("当前已是最新版本");
+          notify("You are on the latest version");
         }
       }
     } catch (cause) {
-      nativeErrorMessage(cause, "检查更新失败");
+      nativeErrorMessage(cause, "Update check failed");
       status.value = "error";
-      error.value = "无法获取更新信息，请前往 GitHub 查看最新版本";
+      error.value = "Could not fetch update info. Check GitHub for the latest version.";
       if (manual) modalOpen.value = true;
     }
   }
@@ -73,7 +73,7 @@ export function createUpdaterDesk({ notify, closeSettings }: UpdaterDeskOptions)
     try {
       await openUrl(info.value?.releaseUrl ?? RELEASES_URL);
     } catch (cause) {
-      notify(nativeErrorMessage(cause, "无法打开 GitHub"), "error");
+      notify(nativeErrorMessage(cause, "Failed to open GitHub"), "error");
     }
   }
 

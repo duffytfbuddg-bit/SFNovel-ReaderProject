@@ -83,7 +83,7 @@ export function createJobsDesk({
               chapterIds,
             });
     upsertJob(job);
-    notify(`已将《${novel.novelName}》加入下载队列`);
+    notify(`Added ${novel.novelName} to the download queue`);
     void refreshJobs();
     return job;
   }
@@ -102,9 +102,9 @@ export function createJobsDesk({
     try {
       await invoke<Job>("pause_download_job", { jobId: job.id });
       job.status = "paused";
-      job.message = "已暂停，可继续下载";
+      job.message = "Paused; can resume download";
     } catch (error) {
-      notify(nativeErrorMessage(error, "暂停下载失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to pause download"), "error");
     }
   }
 
@@ -112,10 +112,10 @@ export function createJobsDesk({
     try {
       await invoke<Job>("resume_download_job", { jobId: job.id });
       job.status = "downloading";
-      job.message = "正在继续下载";
+      job.message = "Resuming download";
       void refreshJobs();
     } catch (error) {
-      notify(nativeErrorMessage(error, "继续下载失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to resume download"), "error");
     }
   }
 
@@ -124,7 +124,7 @@ export function createJobsDesk({
       await invoke<void>("delete_download_job", { jobId: job.id });
       jobs.value = jobs.value.filter((item) => item.id !== job.id);
     } catch (error) {
-      notify(nativeErrorMessage(error, "删除任务失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to delete job"), "error");
     }
   }
 

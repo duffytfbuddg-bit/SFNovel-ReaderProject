@@ -25,14 +25,14 @@ const emit = defineEmits<{
 <template>
   <ModalShell :open="open" @close="emit('close')">
     <section class="modal glass queue-modal">
-      <button class="close-button" title="关闭" @click="emit('close')">
+      <button class="close-button" title="Close" @click="emit('close')">
         <X :size="20" /></button
       ><span class="modal-icon"><CloudDownload :size="22" /></span>
-      <h2>下载列表</h2>
-      <p>进行中的任务可以暂停或继续，已完成或失败的任务可以删除。</p>
+      <h2>Downloads</h2>
+      <p>Running jobs can be paused or resumed; finished or failed jobs can be deleted.</p>
       <div v-if="!jobs.length" class="queue-empty">
         <CloudDownload :size="29" />
-        <p>暂无下载任务</p>
+        <p>No download jobs yet</p>
       </div>
       <div v-else class="job-list">
         <article v-for="job in jobs" :key="job.id" class="job">
@@ -48,20 +48,20 @@ const emit = defineEmits<{
             ><button
               v-if="job.status === 'downloading' || job.status === 'queued'"
               class="cancel-button"
-              title="暂停下载"
+              title="Pause download"
               @click="emit('pause', job)"
             >
               <Pause :size="14" /></button
             ><button
               v-if="job.status === 'paused'"
               class="cancel-button resume-button"
-              title="继续下载"
+              title="Resume download"
               @click="emit('resume', job)"
             >
               <Play :size="14" /></button
             ><button
               class="cancel-button delete-job-button"
-              title="删除任务"
+              title="Delete job"
               @click="emit('remove', job)"
             >
               <Trash2 :size="14" />
@@ -75,7 +75,7 @@ const emit = defineEmits<{
             <i :style="{ width: `${job.progress}%` }"></i>
           </div>
           <a v-if="job.file" :href="job.file" target="_blank" class="open-file"
-            >打开文件 <ChevronRight :size="15"
+            >Open file <ChevronRight :size="15"
           /></a>
         </article>
       </div>

@@ -22,7 +22,7 @@ const messages = computed(() =>
     return {
       id: comment.commentId,
       avatar: comment.avatar,
-      initial: comment.userName.trim().slice(0, 1) || "读",
+      initial: comment.userName.trim().slice(0, 1) || "R",
       kind,
       gradient:
         kind === "gift"
@@ -38,8 +38,8 @@ const messages = computed(() =>
             ],
       text:
         kind === "gift"
-          ? comment.content || `打赏了 ${ticketNum} 火券`
-          : `${comment.userName} 投了 ${ticketNum} 张月票`,
+          ? comment.content || `tipped ${ticketNum} fire coupons`
+          : `${comment.userName} voted ${ticketNum} monthly tickets`,
     };
   }),
 );
@@ -66,7 +66,7 @@ function markAvatarFailed(commentId: number) {
 </script>
 
 <template>
-  <div v-if="messages.length" class="discussion-danmaku" aria-label="读者互动">
+  <div v-if="messages.length" class="discussion-danmaku" aria-label="Reader interaction">
     <div v-for="(row, rowIndex) in rows" :key="rowIndex" class="danmaku-row">
       <div class="danmaku-track" :style="rowStyles[rowIndex]">
         <div

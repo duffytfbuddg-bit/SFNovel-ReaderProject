@@ -26,25 +26,25 @@ const emit = defineEmits<{
 const title = computed(() => {
   switch (props.status) {
     case "checking":
-      return "正在检查更新";
+      return "Checking for updates";
     case "available":
-      return "发现新版本";
+      return "New version available";
     case "error":
-      return "检查更新失败";
+      return "Update check failed";
     default:
-      return "应用更新";
+      return "App update";
   }
 });
 
 const versionLabel = computed(() =>
-  props.currentVersion === "未知" ? "未知" : `v${props.currentVersion}`,
+  props.currentVersion === "Unknown" ? "Unknown" : `v${props.currentVersion}`,
 );
 </script>
 
 <template>
   <ModalShell :open="open" align="sheet" @close="emit('close')">
     <section class="update-modal glass" aria-labelledby="update-title">
-      <button class="close-button" title="关闭" @click="emit('close')">
+      <button class="close-button" title="Close" @click="emit('close')">
         <X :size="20" />
       </button>
 
@@ -65,15 +65,15 @@ const versionLabel = computed(() =>
       </p>
 
       <template v-if="status === 'checking'">
-        <p class="status-copy">正在从 GitHub 获取最新版本</p>
+        <p class="status-copy">Fetching the latest version from GitHub</p>
       </template>
 
       <template v-else-if="status === 'available'">
         <div v-if="info?.notes" class="release-notes">{{ info.notes }}</div>
         <div class="actions">
-          <button class="text-button" @click="emit('close')">稍后</button>
+          <button class="text-button" @click="emit('close')">Later</button>
           <button class="primary-button" @click="emit('openReleases')">
-            <ExternalLink :size="16" />前往下载
+            <ExternalLink :size="16" />Download
           </button>
         </div>
       </template>
@@ -82,10 +82,10 @@ const versionLabel = computed(() =>
         <p class="status-copy error-copy">{{ error }}</p>
         <div class="actions">
           <button class="secondary-button" @click="emit('retry')">
-            重试检查
+            Retry check
           </button>
           <button class="primary-button" @click="emit('openReleases')">
-            <ExternalLink :size="16" />打开 Releases
+            <ExternalLink :size="16" />Open Releases
           </button>
         </div>
       </template>

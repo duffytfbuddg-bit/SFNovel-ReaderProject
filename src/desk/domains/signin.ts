@@ -76,7 +76,7 @@ export function createSigninDesk({ settings, notify }: SigninDeskOptions) {
       if (request === generation) overview.value = value;
     } catch (error) {
       if (request === generation)
-        notify(nativeErrorMessage(error, "读取签到信息失败"), "error");
+        notify(nativeErrorMessage(error, "Failed to read sign-in info"), "error");
     } finally {
       if (request === generation) loading.value = false;
     }
@@ -115,10 +115,10 @@ export function createSigninDesk({ settings, notify }: SigninDeskOptions) {
     signing.value = true;
     try {
       await invoke("submit_signin", { date });
-      notify("签到成功", "success");
+      notify("Signed in successfully", "success");
       await Promise.all([refresh(), loadNotice()]);
     } catch (error) {
-      notify(nativeErrorMessage(error, "签到失败"), "error");
+      notify(nativeErrorMessage(error, "Sign-in failed"), "error");
     } finally {
       signing.value = false;
     }
@@ -129,10 +129,10 @@ export function createSigninDesk({ settings, notify }: SigninDeskOptions) {
     claimingConfigId.value = reward.configId;
     try {
       await invoke("claim_signin_reward", { configId: reward.configId });
-      notify("奖励已领取", "success");
+      notify("Reward claimed", "success");
       await refresh();
     } catch (error) {
-      notify(nativeErrorMessage(error, "领取签到奖励失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to claim the sign-in reward"), "error");
     } finally {
       claimingConfigId.value = undefined;
     }
@@ -161,12 +161,12 @@ export function createSigninDesk({ settings, notify }: SigninDeskOptions) {
     try {
       await settings.setAutoSignin(next);
       notify(
-        next ? "已开启自动签到，正在试签今天" : "已关闭自动签到",
+        next ? "Auto sign-in on; trying today sign-in now" : "Auto sign-in turned off",
         "success",
       );
       if (next) void awaitAutoSigninResult();
     } catch (error) {
-      notify(nativeErrorMessage(error, "更新自动签到设置失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to update auto sign-in setting"), "error");
     } finally {
       autoSigninSaving.value = false;
     }
@@ -176,7 +176,7 @@ export function createSigninDesk({ settings, notify }: SigninDeskOptions) {
   async function open() {
     await Promise.all([
       settings.ensureSettings().catch((error) => {
-        notify(nativeErrorMessage(error, "读取自动签到设置失败"), "error");
+        notify(nativeErrorMessage(error, "Failed to read auto sign-in setting"), "error");
       }),
       settings.loadBackgroundPermissions(),
     ]);

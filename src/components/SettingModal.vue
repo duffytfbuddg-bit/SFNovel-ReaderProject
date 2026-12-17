@@ -14,7 +14,7 @@ import {
 } from "@lucide/vue";
 import { computed, reactive, ref, watch } from "vue";
 import type { BackgroundPending, UpdateStatus } from "../desk";
-import type { AppSettings, BackgroundPermissions } from "../types";
+import type { AppSettings, BackgroundPermissions, TranslationProvider } from "../types";
 import ModalShell from "./ModalShell.vue";
 import SettingSelect from "./SettingSelect.vue";
 
@@ -30,6 +30,8 @@ const props = defineProps<{
   updateVersion?: string;
   background?: BackgroundPermissions;
   backgroundPending: BackgroundPending;
+  googleTranslationConfigured: boolean;
+  translationSaving: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -41,6 +43,8 @@ const emit = defineEmits<{
   openAppSettings: [];
   requestBatteryOptimization: [];
   requestNotificationPermission: [];
+  saveTranslationKey: [apiKey: string];
+  clearTranslationKey: [];
 }>();
 
 // 保存进行中不关闭，避免设置已提交却仍留在页面上。
@@ -70,6 +74,9 @@ const defaultSettings: AppSettings = {
   display: {
     peakRefreshRate: true,
   },
+  translation: {
+    provider: "googleFree",
+  },
 };
 
 function cloneSettings(settings: AppSettings): AppSettings {
@@ -80,27 +87,59 @@ function cloneSettings(settings: AppSettings): AppSettings {
     signin: { ...settings.signin },
     updates: { ...settings.updates },
     display: { ...settings.display },
+    translation: { ...settings.translation },
   };
 }
 
 // 使用本地草稿编辑，只有提交表单时才将设置发送给后端。
 const draft = reactive<AppSettings>(cloneSettings(props.settings));
 const dictionaryChapterDraft = ref(props.dictionaryChapterId);
+const googleTranslationKeyDraft = ref("");
 const isAndroid = /Android/i.test(navigator.userAgent);
 const isWindows = /Windows/i.test(navigator.userAgent);
 const closeActions = [
-  { label: "后台运行", value: true },
-  { label: "直接退出", value: false },
+  { label: "Background running", value: true },
+  { label: "Exit directly", value: false },
 ];
 const storageLocations = [
-  { label: "内部存储", value: false },
-  { label: "外部存储", value: true },
+  { label: "Internal storage", value: false },
+  { label: "External storage", value: true },
 ];
+const translationProviders: Array<{ label: string; value: TranslationProvider }> = [
+  { label: "Google Translate (free)", value: "googleFree" },
+  { label: "DeepL Free (free, unofficial)", value: "deeplFree" },
+  { label: "Tencent TranSmart (free, unofficial)", value: "tencentTransmart" },
+  { label: "Google Cloud Translation (official API)", value: "googleCloud" },
+];
+function setTranslationProvider(event: Event) {
+  const selected = (event.target as HTMLSelectElement).value as TranslationProvider;
+  if (translationProviders.some((provider) => provider.value === selected)) {
+    draft.translation.provider = selected;
+  }
+}
+const translationProviderHint = computed(() => {
+  switch (draft.translation.provider) {
+    case "googleFree":
+      return "Uses the public Google Translate web service; no API key needed. Unofficial endpoint; may be throttled or changed at any time.";
+    case "deeplFree":
+      return "Uses the public DeepL Free web endpoint; no API key needed. Unofficial and reverse-engineered; may throttle or change at any time.";
+    case "tencentTransmart":
+      return "Uses the Tencent TranSmart web service; no API key needed. Unofficial endpoint; may be throttled or changed at any time.";
+    case "googleCloud":
+      return "Uses the official Google Cloud Translation API; requires an API key and may incur charges beyond the free quota.";
+  }
+});
 
 watch(
   () => props.settings,
   (settings) => Object.assign(draft, cloneSettings(settings)),
   { deep: true, immediate: true },
+);
+watch(
+  () => props.open,
+  (opened) => {
+    if (opened) googleTranslationKeyDraft.value = "";
+  },
 );
 watch(
   () => props.dictionaryChapterId,
@@ -109,6 +148,13 @@ watch(
   },
   { immediate: true },
 );
+
+function saveGoogleTranslationKey() {
+  const apiKey = googleTranslationKeyDraft.value;
+  if (!apiKey.trim()) return;
+  googleTranslationKeyDraft.value = "";
+  emit("saveTranslationKey", apiKey);
+}
 
 function resetDraft() {
   Object.assign(draft, cloneSettings(defaultSettings));
@@ -129,37 +175,37 @@ function handleUpdateAction() {
  * 用户能直接看出哪一项还缺。自启动没有可查询的状态，按钮始终可点。
  */
 function permissionLabel(kind: "battery" | "notification", granted?: boolean) {
-  if (granted) return "已授权";
-  return props.backgroundPending === kind ? "处理中" : "去开启";
+  if (granted) return "Authorized";
+  return props.backgroundPending === kind ? "Processing" : "Enable";
 }
 
 function updateHint() {
   switch (props.updateStatus) {
     case "checking":
-      return "正在连接 GitHub";
+      return "Connecting to GitHub";
     case "available":
-      return `发现新版本 v${props.updateVersion}`;
+      return `New version v${props.updateVersion} available`;
     case "error":
-      return "检查失败，可重试或前往 GitHub";
+      return "Check failed. Retry or visit GitHub.";
     default:
       return "";
   }
 }
 
 const versionLabel = computed(() =>
-  props.currentVersion === "未知" ? "未知" : `v${props.currentVersion}`,
+  props.currentVersion === "Unknown" ? "Unknown" : `v${props.currentVersion}`,
 );
 
 function updateActionLabel() {
   switch (props.updateStatus) {
     case "checking":
-      return "正在检查";
+      return "Checking";
     case "available":
-      return "查看更新";
+      return "View update";
     case "error":
-      return "查看详情";
+      return "View details";
     default:
-      return "检查更新";
+      return "Check for updates";
   }
 }
 </script>
@@ -169,7 +215,7 @@ function updateActionLabel() {
     <section class="modal glass settings-modal">
       <button
         class="close-button"
-        title="关闭"
+        title="Close"
         :disabled="saving"
         @click="emit('close')"
       >
@@ -177,7 +223,7 @@ function updateActionLabel() {
       </button>
       <header class="settings-header">
         <span class="modal-icon"><Settings2 :size="22" /></span>
-        <h2>设置</h2>
+        <h2>Settings</h2>
       </header>
 
       <form
@@ -190,27 +236,27 @@ function updateActionLabel() {
               <span class="settings-group-icon"
                 ><BatteryCharging :size="16"
               /></span>
-              <strong>应用权限</strong>
+              <strong>App permissions</strong>
             </header>
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>自启动</strong>
-                <small>避免系统清理自动化任务</small>
+                <strong>Auto-start</strong>
+                <small>Prevent the system from killing background tasks</small>
               </div>
               <button
                 class="permission-button"
                 type="button"
                 @click="emit('openAppSettings')"
               >
-                打开设置
+                Open settings
               </button>
             </div>
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>电池优化</strong>
-                <small>避免系统清理自动化任务</small>
+                <strong>Battery optimization</strong>
+                <small>Prevent the system from killing background tasks</small>
               </div>
               <button
                 class="permission-button"
@@ -230,8 +276,8 @@ function updateActionLabel() {
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>通知权限</strong>
-                <small>完成任务后通知提醒</small>
+                <strong>Notifications</strong>
+                <small>Notify when a task finishes</small>
               </div>
               <button
                 class="permission-button"
@@ -250,13 +296,13 @@ function updateActionLabel() {
           <section class="settings-group">
             <header class="settings-group-header">
               <span class="settings-group-icon"><Download :size="16" /></span>
-              <strong>下载</strong>
+              <strong>Download</strong>
             </header>
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>下载请求间隔</strong>
-                <small>每次请求之间等待的时间，单位为毫秒</small>
+                <strong>Download request interval</strong>
+                <small>Delay between requests, in milliseconds</small>
               </div>
               <label class="setting-control">
                 <input
@@ -272,8 +318,8 @@ function updateActionLabel() {
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>并发下载任务</strong>
-                <small>同时处理的下载任务数量</small>
+                <strong>Concurrent download jobs</strong>
+                <small>Number of downloads processed at the same time</small>
               </div>
               <label class="setting-control">
                 <input
@@ -289,8 +335,8 @@ function updateActionLabel() {
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>保存 OCR 过程文件</strong>
-                <small>用于检查识别问题</small>
+                <strong>Save OCR process files</strong>
+                <small>Used to diagnose recognition issues</small>
               </div>
               <label class="setting-control toggle-control">
                 <input
@@ -299,7 +345,7 @@ function updateActionLabel() {
                 />
                 <span class="toggle" aria-hidden="true"></span>
                 <span>{{
-                  draft.download.ocrProcessFilesEnabled ? "已启用" : "已关闭"
+                  draft.download.ocrProcessFilesEnabled ? "On" : "Off"
                 }}</span>
               </label>
             </div>
@@ -309,14 +355,14 @@ function updateActionLabel() {
               <span class="settings-group-icon"
                 ><BookOpenText :size="16"
               /></span>
-              <strong>解码字典</strong>
-              <small>从网页小说章节构建解码字典</small>
+              <strong>Decoding dictionary</strong>
+              <small>Build the decoding dictionary from web novel chapters</small>
             </header>
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>公开章节id</strong>
-                <small>更新字典所需的小说章节id</small>
+                <strong>Public chapter ID</strong>
+                <small>Novel chapter ID needed to update the dictionary</small>
               </div>
               <label class="setting-control">
                 <input
@@ -330,8 +376,8 @@ function updateActionLabel() {
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>构建字典</strong>
-                <small>当前已收录 {{ dictionarySize }} 个字符映射</small>
+                <strong>Build dictionary</strong>
+                <small>Includes {{ dictionarySize }} character mappings</small>
               </div>
               <button
                 class="secondary-button"
@@ -345,61 +391,143 @@ function updateActionLabel() {
                   :size="16"
                 />
                 <RefreshCw v-else :size="16" />
-                {{ dictionaryUpdating ? "正在比对" : "更新字典" }}
+                {{ dictionaryUpdating ? "Comparing" : "Update dictionary" }}
               </button>
+            </div>
+          </section>
+          <section class="settings-group">
+            <header class="settings-group-header">
+              <span class="settings-group-icon"><BookOpenText :size="16" /></span>
+              <strong>Translation service</strong>
+              <small>
+                {{
+                  draft.translation.provider === "googleCloud"
+                    ? googleTranslationConfigured ? "Cloud API configured" : "API key required"
+                    : "No API key needed"
+                }}
+              </small>
+            </header>
+            <div class="setting-row">
+              <div class="setting-info">
+                <strong>Translation provider</strong>
+                <small>{{ translationProviderHint }}</small>
+              </div>
+              <div class="setting-control">
+                <select
+                  class="translation-provider-select"
+                  :value="draft.translation.provider"
+                  aria-label="Translation provider"
+                  @change="setTranslationProvider"
+                >
+                  <option
+                    v-for="provider in translationProviders"
+                    :key="provider.value"
+                    :value="provider.value"
+                  >
+                    {{ provider.label }}
+                  </option>
+                </select>
+              </div>
+            </div>
+            <div v-if="draft.translation.provider === 'googleCloud'">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Google Cloud Translation API key</strong>
+                  <small>
+                    Keys are stored only in the system credential store, never in plain settings files. Chapter text is sent to Google Cloud Translation;
+                    charges may apply beyond the free quota. Restrict the API key to the Cloud Translation API.
+                  </small>
+                </div>
+              </div>
+              <div class="setting-row">
+                <label class="setting-control translation-key-control">
+                  <input
+                    v-model="googleTranslationKeyDraft"
+                    type="password"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="Paste Google API key"
+                    aria-label="Google Cloud Translation API key"
+                  />
+                </label>
+                <button
+                  class="secondary-button"
+                  type="button"
+                  :disabled="translationSaving || !googleTranslationKeyDraft.trim()"
+                  @click="saveGoogleTranslationKey"
+                >
+                  <LoaderCircle v-if="translationSaving" class="spin" :size="16" />
+                  <Save v-else :size="16" />
+                  {{ translationSaving ? "Saving" : "Save key" }}
+                </button>
+              </div>
+              <div v-if="googleTranslationConfigured" class="setting-row">
+                <div class="setting-info">
+                  <strong>Remove key</strong>
+                  <small>Google Cloud translation becomes unavailable; other free providers are unaffected.</small>
+                </div>
+                <button
+                  class="permission-button"
+                  type="button"
+                  :disabled="translationSaving"
+                  @click="emit('clearTranslationKey')"
+                >
+                  Remove
+                </button>
+              </div>
             </div>
           </section>
           <section v-if="!isAndroid" class="settings-group">
             <header class="settings-group-header">
               <span class="settings-group-icon"><Monitor :size="16" /></span>
-              <strong>桌面端</strong>
+              <strong>Desktop</strong>
             </header>
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>关闭窗口时</strong>
+                <strong>When closing the window</strong>
                 <small>{{
                   draft.desktop.closeToTray
-                    ? "托盘图标可重新打开窗口"
-                    : "关闭窗口将结束进程"
+                    ? "The tray icon can reopen the window"
+                    : "Closing the window will exit the process"
                 }}</small>
               </div>
               <div class="setting-control">
                 <SettingSelect
                   v-model="draft.desktop.closeToTray"
                   :options="closeActions"
-                  label="关闭窗口时"
+                  label="When closing the window"
                 />
               </div>
             </div>
 
             <div v-if="isWindows" class="setting-row">
               <div class="setting-info">
-                <strong>开机自启</strong>
+                <strong>Launch at startup</strong>
               </div>
               <label class="setting-control toggle-control">
                 <input v-model="draft.desktop.autostart" type="checkbox" />
                 <span class="toggle" aria-hidden="true"></span>
-                <span>{{ draft.desktop.autostart ? "已启用" : "已关闭" }}</span>
+                <span>{{ draft.desktop.autostart ? "On" : "Off" }}</span>
               </label>
             </div>
           </section>
           <section v-if="isAndroid" class="settings-group">
             <header class="settings-group-header">
               <span class="settings-group-icon"><HardDrive :size="16" /></span>
-              <strong>存储</strong>
+              <strong>Storage</strong>
             </header>
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>本地存储位置</strong>
-                <small>外部存储位于 Download/SF Novel Flow</small>
+                <strong>Local storage location</strong>
+                <small>External storage in Download/SF Novel Flow</small>
               </div>
               <div class="setting-control">
                 <SettingSelect
                   v-model="draft.storage.useExternalStorage"
                   :options="storageLocations"
-                  label="本地存储位置"
+                  label="Local storage location"
                 />
               </div>
             </div>
@@ -408,13 +536,13 @@ function updateActionLabel() {
           <section v-if="isAndroid" class="settings-group">
             <header class="settings-group-header">
               <span class="settings-group-icon"><Monitor :size="16" /></span>
-              <strong>显示</strong>
+              <strong>Display</strong>
             </header>
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>高刷新率</strong>
-                <small>是否启用高刷新率（如果可用）</small>
+                <strong>High refresh rate</strong>
+                <small>Enable high refresh rate when available</small>
               </div>
               <label class="setting-control toggle-control">
                 <input
@@ -423,7 +551,7 @@ function updateActionLabel() {
                 />
                 <span class="toggle" aria-hidden="true"></span>
                 <span>{{
-                  draft.display.peakRefreshRate ? "已启用" : "已关闭"
+                  draft.display.peakRefreshRate ? "On" : "Off"
                 }}</span>
               </label>
             </div>
@@ -432,31 +560,31 @@ function updateActionLabel() {
           <section class="settings-group update-group">
             <header class="settings-group-header">
               <span class="settings-group-icon"><RefreshCw :size="16" /></span>
-              <strong>更新</strong>
+              <strong>Updates</strong>
             </header>
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>当前版本</strong>
+                <strong>Current version</strong>
               </div>
               <span class="version-label">{{ versionLabel }}</span>
             </div>
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>自动检查更新</strong>
-                <small>每次启动时检查 GitHub 最新版本</small>
+                <strong>Auto-check for updates</strong>
+                <small>Check GitHub for the latest version on every launch</small>
               </div>
               <label class="setting-control toggle-control">
                 <input v-model="draft.updates.autoCheck" type="checkbox" />
                 <span class="toggle" aria-hidden="true"></span>
-                <span>{{ draft.updates.autoCheck ? "已启用" : "已关闭" }}</span>
+                <span>{{ draft.updates.autoCheck ? "On" : "Off" }}</span>
               </label>
             </div>
 
             <div class="setting-row">
               <div class="setting-info">
-                <strong>应用更新</strong>
+                <strong>App update</strong>
                 <small v-if="updateHint()">{{ updateHint() }}</small>
               </div>
               <button
@@ -480,12 +608,12 @@ function updateActionLabel() {
 
         <footer class="settings-actions">
           <button class="reset-button" type="button" @click="resetDraft">
-            <RotateCcw :size="16" />重设
+            <RotateCcw :size="16" />Reset
           </button>
           <button class="primary-button" :disabled="saving" type="submit">
             <LoaderCircle v-if="saving" class="spin" :size="17" />
             <Save v-else :size="17" />
-            {{ saving ? "正在保存" : "保存" }}
+            {{ saving ? "Saving" : "Save" }}
           </button>
         </footer>
       </form>
@@ -652,6 +780,21 @@ function updateActionLabel() {
   gap: 9px;
   color: #987166;
   font-size: 12px;
+}
+.translation-provider-select {
+  width: min(250px, 48vw);
+  min-height: 42px;
+  border: 1px solid #efcfbf;
+  border-radius: 10px;
+  padding: 0 10px;
+  color: #624740;
+  background: #fffaf7;
+  font: inherit;
+}
+.translation-provider-select:focus-visible {
+  border-color: var(--theme-color);
+  outline: 2px solid color-mix(in srgb, var(--theme-color) 24%, transparent);
+  outline-offset: 1px;
 }
 .version-label {
   color: #8d5948;
@@ -916,6 +1059,11 @@ input[type="checkbox"] {
     min-height: 38px;
     border-radius: 9px;
     padding: 0 10px;
+    font-size: 12px;
+  }
+  .translation-provider-select {
+    width: min(220px, 54vw);
+    min-height: 38px;
     font-size: 12px;
   }
   .toggle {

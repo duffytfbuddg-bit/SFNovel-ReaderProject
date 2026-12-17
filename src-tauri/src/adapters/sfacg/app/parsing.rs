@@ -115,6 +115,34 @@ pub(super) fn payload_text(detail: &Value, keys: &[&str]) -> Option<String> {
 ///
 /// # 返回
 /// 数组存在时返回最多 8 个去空白后的非空标签；字段不存在时返回 `None`。
+pub(super) fn parse_tag_refs(
+    value: Option<&Value>,
+) -> Option<Vec<crate::domain::catalog::NovelTagRef>> {
+    value.and_then(Value::as_array).map(|values| {
+        values
+            .iter()
+            .filter_map(|tag| {
+                let name = tag
+                    .as_str()
+                    .or_else(|| tag.get("tagName").and_then(Value::as_str))
+                    .or_else(|| tag.get("name").and_then(Value::as_str))?
+                    .trim();
+                if name.is_empty() {
+                    return None;
+                }
+                Some(crate::domain::catalog::NovelTagRef {
+                    id: tag
+                        .get("sysTagId")
+                        .or_else(|| tag.get("tagId"))
+                        .and_then(Value::as_i64),
+                    name: name.to_string(),
+                })
+            })
+            .take(8)
+            .collect()
+    })
+}
+
 pub(super) fn parse_tags(value: Option<&Value>) -> Option<Vec<String>> {
     value.and_then(Value::as_array).map(|values| {
         values

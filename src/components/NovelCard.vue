@@ -18,6 +18,15 @@ const bookType = computed<MediaType>(
   () => props.novel.bookshelfType || "novel",
 );
 
+/** 签约状态徽章：VIP 为付费签约（蓝），签约 为普通签约（红，免费），普通无徽章。 */
+const signBadge = computed(() => {
+  if (props.novel.signStatus === "VIP")
+    return { label: "VIP", className: "badge-vip" };
+  if (props.novel.signStatus === "签约")
+    return { label: "Signed", className: "badge-signed" };
+  return null;
+});
+
 // 卡片主体进入详情，右侧操作按钮向父级发出对应的下载请求。
 const emit = defineEmits<{
   select: [novel: Novel, mode: MediaType];
@@ -36,7 +45,7 @@ const emit = defineEmits<{
     <img
       v-if="novel.novelCover"
       :src="novel.novelCover"
-      :alt="`${novel.novelName} 封面`"
+      :alt="`${novel.novelName} cover`"
     />
     <div v-else class="novel-cover-placeholder" aria-hidden="true">
       <ImageIcon v-if="novel.bookshelfType === 'comic'" :size="25" />
@@ -45,7 +54,14 @@ const emit = defineEmits<{
     <div class="novel-info">
       <div style="display: flex; flex-direction: column">
         <p class="novel-name">{{ novel.novelName }}</p>
-        <p class="author">{{ novel.authorName }}</p>
+        <p class="author">
+          <span
+            v-if="signBadge"
+            class="sign-badge"
+            :class="signBadge.className"
+            >{{ signBadge.label }}</span
+          >{{ novel.authorName }}
+        </p>
       </div>
 
       <div>
@@ -58,13 +74,13 @@ const emit = defineEmits<{
           <FileText v-else :size="12" />
           <span class="media-type-label">{{
             novel.bookshelfType === "audio"
-              ? "有声"
+              ? "Audio"
               : novel.bookshelfType === "comic"
-                ? "漫画"
-                : "文字"
+                ? "Comic"
+                : "Novel"
           }}</span>
         </p>
-        <p class="updated">更新于 {{ formatDate(novel.lastUpdateTime) }}</p>
+        <p class="updated">Updated {{ formatDate(novel.lastUpdateTime) }}</p>
       </div>
     </div>
     <div class="novel-actions">
@@ -76,10 +92,10 @@ const emit = defineEmits<{
         }"
         :title="
           novel.bookshelfType === 'audio'
-            ? `选择有声章节并下载：${novel.novelName}`
+            ? `Select audiobook chapters to download: ${novel.novelName}`
             : novel.bookshelfType === 'comic'
-              ? `选择漫画章节并下载：${novel.novelName}`
-              : `选择章节并下载：${novel.novelName}`
+              ? `Select comic chapters to download: ${novel.novelName}`
+              : `Select chapters to download: ${novel.novelName}`
         "
         @click.stop="emit('select', novel, bookType)"
       >
@@ -146,6 +162,23 @@ const emit = defineEmits<{
   margin: 0;
   color: #9a7166;
   font-size: 12px;
+}
+.sign-badge {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 0 5px;
+  border-radius: 3px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+.badge-vip {
+  background: #3f8bd0;
+}
+.badge-signed {
+  background: #e5484d;
 }
 .updated {
   margin: 0;

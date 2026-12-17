@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { convertFileSrc, isTauri } from "@tauri-apps/api/core";
+import { convertFileSrc, isTauri, invoke } from "@tauri-apps/api/core";
 import {
   computed,
   nextTick,
@@ -47,14 +47,21 @@ const reading = useOnline();
 const workspace = useWorkspace();
 
 type ReaderPanel = "font" | "mode";
+type TranslationMode = "original" | "english" | "bilingual";
+
+const translationOptions: Array<{ value: TranslationMode; label: string }> = [
+  { value: "original", label: "Original" },
+  { value: "english", label: "English" },
+  { value: "bilingual", label: "Bilingual" },
+];
 
 const READER_PREFERENCES_KEY = "sf-novel-flow.reader-preferences";
 const MIN_FONT_SIZE = 14;
 const MAX_FONT_SIZE = 24;
 const lineHeightOptions = [
-  { value: 1.7, label: "紧凑" },
-  { value: 2, label: "标准" },
-  { value: 2.3, label: "宽松" },
+  { value: 1.7, label: "Compact" },
+  { value: 2, label: "Standard" },
+  { value: 2.3, label: "Relaxed" },
 ] as const;
 
 type ReaderPreferences = {
@@ -109,8 +116,8 @@ const chapter = computed(() =>
 );
 const bookName = computed(() =>
   online.value
-    ? reading.onlineBook.value?.novelName || "在线小说"
-    : book.value?.name || "本地阅读",
+    ? reading.onlineBook.value?.novelName || "Online novel"
+    : book.value?.name || "Local reading",
 );
 const imageDirectory = computed(() => book.value?.imageDirectory || "");
 const chapters = computed(() => {
@@ -223,6 +230,13 @@ const initialPreferences = readReaderPreferences();
 const displayMode = ref<DisplayMode>(initialPreferences.displayMode);
 const fontSize = ref(initialPreferences.fontSize);
 const lineHeight = ref(initialPreferences.lineHeight);
+const translationMode = ref<TranslationMode>("english");
+const translatedParts = ref<ReaderChapterPart[]>([]);
+const translatedTitle = ref("");
+const translatedVolume = ref("");
+const translationLoading = ref(false);
+const translationError = ref("");
+let translationRequest = 0;
 const activePanel = ref<ReaderPanel | null>(null);
 const verticalProgress = ref(0);
 const chapterLoading = ref(false);
@@ -239,9 +253,9 @@ const onlineNeedsAuth = computed(
 );
 const readerStatusTitle = computed(() => {
   if (chapterLoading.value || onlineLoading.value)
-    return online.value ? "正在读取在线章节" : "正在打开章节";
-  if (onlineError.value) return "加载失败";
-  return "从目录选择一章开始阅读";
+    return online.value ? "Loading online chapter" : "Opening chapter";
+  if (onlineError.value) return "Loading failed";
+  return "Pick a chapter from the contents to start reading";
 });
 
 function chapterImageSource(relativePath: string) {
@@ -261,6 +275,127 @@ const chapterParts = computed<ReaderChapterPart[]>(() => {
     return parseOnlineChapterParts(reading.textChapter.value);
   return parseLocalChapterParts(chapter.value.content, chapterImageSource);
 });
+
+async function translateReaderPayload(
+  title: string,
+  volume: string,
+  parts: ReaderChapterPart[],
+) {
+  const textRuns = parts
+    .filter((part): part is Extract<ReaderChapterPart, { type: "text" }> => part.type === "text")
+    .map((part) => part.value);
+  // One call is capped by the backend (segments and total characters), so
+  // long chapters are translated in batches instead of failing outright.
+  const segments = [title, volume, ...textRuns];
+  const translated: string[] = [];
+  let batch: string[] = [];
+  let batchChars = 0;
+  const flushBatch = async () => {
+    if (!batch.length) return;
+    translated.push(
+      ...(await invoke<string[]>("translate_reader_segments", { segments: batch })),
+    );
+    batch = [];
+    batchChars = 0;
+  };
+  for (const segment of segments) {
+    if (batch.length && (batch.length >= 400 || batchChars + segment.length > 100_000)) {
+      await flushBatch();
+    }
+    batch.push(segment);
+    batchChars += segment.length;
+  }
+  await flushBatch();
+  if (translated.length !== textRuns.length + 2) {
+    throw new Error("The translator returned an unexpected number of segments.");
+  }
+  let textIndex = 2;
+  const resultParts = parts.map((part) =>
+    part.type === "text" ? { ...part, value: translated[textIndex++] } : part,
+  );
+  return {
+    title: translated[0] || title,
+    volume: translated[1] || volume,
+    parts: resultParts,
+  };
+}
+
+function composeTranslationParts(
+  original: ReaderChapterPart[],
+  english: ReaderChapterPart[],
+  mode: TranslationMode,
+): ReaderChapterPart[] {
+  if (mode === "english") return english;
+  if (mode === "original") return original;
+  return original.map((part, index) => {
+    if (part.type === "image") return part;
+    const translated = english[index];
+    const englishText = translated?.type === "text" ? translated.value : "";
+    return {
+      type: "text" as const,
+      value: `[Original]\n${part.value}\n\n[English]\n${englishText}`,
+    };
+  });
+}
+
+const HAN_TEXT = /[\u3400-\u9fff\uF900-\uFAFF\u{20000}-\u{2FA1F}]/gu;
+// Pending English sections show blank (full-width spaces) instead of
+// flashing the Chinese original in English mode.
+const maskHanText = (value: string) => value.replace(HAN_TEXT, "\u3000");
+
+const displayChapterTitle = computed(() => {
+  const original = chapter.value?.title || "";
+  if (translationMode.value === "original") return original;
+  if (!translatedTitle.value) {
+    return translationMode.value === "english" && translationLoading.value
+      ? maskHanText(original)
+      : original;
+  }
+  return translationMode.value === "bilingual"
+    ? `${original} / ${translatedTitle.value}`
+    : translatedTitle.value;
+});
+const displayChapterVolume = computed(() => {
+  const original = chapter.value?.volume || "";
+  if (translationMode.value === "original") return original;
+  if (!translatedVolume.value) {
+    return translationMode.value === "english" && translationLoading.value
+      ? maskHanText(original)
+      : original;
+  }
+  return translationMode.value === "bilingual"
+    ? `${original} / ${translatedVolume.value}`
+    : translatedVolume.value;
+});
+const displayChapterParts = computed(() => {
+  if (translationMode.value === "original" || !translatedParts.value.length) {
+    if (translationMode.value === "english" && translationLoading.value) {
+      return chapterParts.value.map((part) =>
+        part.type === "text" ? { ...part, value: maskHanText(part.value) } : part,
+      );
+    }
+    return chapterParts.value;
+  }
+  return composeTranslationParts(chapterParts.value, translatedParts.value, translationMode.value);
+});
+
+/**
+ * 纵向模式的段落列表。英文模式下把段落拆成独立块，
+ * 这样段落间距（CSS margin）能真正作用于每段之间；
+ * 原文/双语保持整段一块，内部换行由 pre-wrap 呈现。
+ */
+const verticalParts = computed<ReaderChapterPart[]>(() =>
+  translationMode.value === "english"
+    ? displayChapterParts.value.flatMap((part): ReaderChapterPart[] =>
+        part.type === "text"
+          ? part.value
+              .split(/\r?\n+/)
+              .filter((value) => value.trim().length > 0)
+              .map((value) => ({ type: "text" as const, value }))
+          : [part],
+      )
+    : displayChapterParts.value,
+);
 
 /**
  * 读取安全区尺寸。canvas 无法直接使用 CSS 的 env()，
@@ -287,6 +422,10 @@ function readerStyle(): ReaderStyle {
     fontSize: fontSize.value,
     lineHeight: lineHeight.value,
     color: root.getPropertyValue("--ink").trim() || "#553b37",
+    paragraphGap:
+      translationMode.value === "english"
+        ? Math.round(fontSize.value * lineHeight.value * 1.2)
+        : 0,
     background: root.getPropertyValue("--background-color").trim() || "#fcede6",
     padding: mobile
       ? {
@@ -301,8 +440,8 @@ function readerStyle(): ReaderStyle {
 
 const { pageIndex, pageCount, relayout, goNext, goPrev } = usePagedReader({
   canvas: readerCanvas,
-  parts: () => chapterParts.value,
-  title: () => chapter.value?.title || "",
+  parts: () => displayChapterParts.value,
+  title: () => displayChapterTitle.value,
   style: readerStyle,
   prepareNeighbor,
   onReachEnd: () => void openChapter(nextChapter.value?.id, { adopt: "next" }),
@@ -316,6 +455,51 @@ const { pageIndex, pageCount, relayout, goNext, goPrev } = usePagedReader({
     else if (zone === "next") next();
     else toggleControls();
   },
+});
+
+watch(
+  [
+    translationMode,
+    chapterParts,
+    () => chapter.value?.title || "",
+    () => chapter.value?.volume || "",
+    () => chapter.value?.id,
+  ],
+  async ([mode, parts, title, volume]) => {
+    const request = ++translationRequest;
+    translatedParts.value = [];
+    translatedTitle.value = "";
+    translatedVolume.value = "";
+    translationError.value = "";
+    if (mode === "original" || !chapter.value) {
+      translationLoading.value = false;
+      return;
+    }
+    translationLoading.value = true;
+    try {
+      const result = await translateReaderPayload(title, volume, parts);
+      if (request !== translationRequest) return;
+      translatedParts.value = result.parts;
+      translatedTitle.value = result.title;
+      translatedVolume.value = result.volume;
+    } catch (error) {
+      if (request === translationRequest) {
+        translatedParts.value = [];
+        translationError.value =
+          error instanceof Error ? error.message : String(error);
+      }
+    } finally {
+      if (request === translationRequest) translationLoading.value = false;
+    }
+  },
+  { immediate: true },
+);
+
+watch(displayChapterParts, () => {
+  void nextTick(() => {
+    if (displayMode.value === "paged") void relayout({ preservePosition: true });
+    else updateScrollProgress();
+  });
 });
 
 const canGoPrevious = computed(() =>
@@ -347,20 +531,35 @@ async function prepareNeighbor(direction: "previous" | "next") {
   const target =
     direction === "previous" ? previousChapter.value : nextChapter.value;
   if (!target) return undefined;
+  let title = "";
+  let volume = "";
+  let parts: ReaderChapterPart[] = [];
   if (online.value) {
     const payload = await reading.peekOnlineTextChapter(target.id);
     if (!payload) return undefined;
-    return {
-      parts: parseOnlineChapterParts(payload),
-      title: payload.title,
-    };
+    title = payload.title;
+    volume = payload.volume;
+    parts = parseOnlineChapterParts(payload);
+  } else {
+    const content = await library.peekLocalChapter(target.id);
+    if (!content) return undefined;
+    title = content.title;
+    volume = content.volume;
+    parts = parseLocalChapterParts(content.content, chapterImageSource);
   }
-  const content = await library.peekLocalChapter(target.id);
-  if (!content) return undefined;
-  return {
-    parts: parseLocalChapterParts(content.content, chapterImageSource),
-    title: content.title,
-  };
+  if (translationMode.value !== "original") {
+    try {
+      const translated = await translateReaderPayload(title, volume, parts);
+      parts = composeTranslationParts(parts, translated.parts, translationMode.value);
+      title =
+        translationMode.value === "bilingual"
+          ? `${title} / ${translated.title}`
+          : translated.title;
+    } catch {
+      // The active chapter reports translation errors; neighbor previews fall back to source text.
+    }
+  }
+  return { parts, title };
 }
 
 /**
@@ -441,9 +640,9 @@ function toggleReaderPanel(panel: ReaderPanel) {
 
 /** 底部控制栏的三个入口；顺序与漫画阅读器一致，避免两页位置漂移。 */
 const readerActions = computed<ReaderAction[]>(() => [
-  { key: "directory", label: "目录" },
-  { key: "font", label: "字体", active: activePanel.value === "font" },
-  { key: "mode", label: "阅读方式", active: activePanel.value === "mode" },
+  { key: "directory", label: "Contents" },
+  { key: "font", label: "Font", active: activePanel.value === "font" },
+  { key: "mode", label: "Reading mode", active: activePanel.value === "mode" },
 ]);
 
 function handleReaderAction(key: string) {
@@ -599,6 +798,23 @@ onBeforeUnmount(() => {
     @click="handleReaderClick"
     @scroll.passive="updateScrollProgress"
   >
+    <nav class="reader-translation-toolbar" aria-label="Chapter text translation" @click.stop>
+      <span class="reader-translation-label">Text</span>
+      <div class="reader-translation-options">
+        <button
+          v-for="option in translationOptions"
+          :key="option.value"
+          type="button"
+          :class="{ active: translationMode === option.value }"
+          :aria-pressed="translationMode === option.value"
+          @click="translationMode = option.value"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+      <span v-if="translationLoading" class="reader-translation-status">Translating…</span>
+      <span v-else-if="translationError" class="reader-translation-status error">{{ translationError }}</span>
+    </nav>
     <div v-if="onlineError" class="reader-error-banner" @click.stop>
       <span>{{ onlineError }}</span>
       <button
@@ -606,9 +822,9 @@ onBeforeUnmount(() => {
         type="button"
         @click="auth.openCredentials()"
       >
-        连接登录
+        Connect login
       </button>
-      <button type="button" @click="retryOnlineLoad">重试</button>
+      <button type="button" @click="retryOnlineLoad">Retry</button>
     </div>
 
     <main
@@ -619,10 +835,11 @@ onBeforeUnmount(() => {
       <div
         v-if="displayMode === 'vertical'"
         class="chapter-content"
+        :class="{ 'english-paragraphs': translationMode === 'english' }"
         :style="{ fontSize: `${fontSize}px`, lineHeight }"
       >
-        <h1 class="chapter-title">{{ chapter.title }}</h1>
-        <template v-for="(part, index) in chapterParts" :key="index">
+        <h1 class="chapter-title" data-translation-skip>{{ displayChapterTitle }}</h1>
+        <template v-for="(part, index) in verticalParts" :key="index">
           <img
             v-if="part.type === 'image'"
             class="chapter-image"
@@ -642,18 +859,18 @@ onBeforeUnmount(() => {
         >
           <button
             class="page-flip-back"
-            title="返回书籍详情"
-            aria-label="返回书籍详情"
+            title="Back to book details"
+            aria-label="Back to book details"
             @click="goBack"
           >
             <ChevronLeft :size="26" />
           </button>
-          <strong>{{ chapter.title }}</strong>
+          <strong data-translation-skip>{{ displayChapterTitle }}</strong>
         </header>
         <div
           v-show="!controlsVisible"
           class="page-flip-chrome page-flip-bottom-meta"
-          aria-label="书名和页数"
+          aria-label="Book title and page number"
         >
           <span>{{ bookName }}</span>
           <span>{{ pageIndex + 1 }} / {{ Math.max(pageCount, 1) }}</span>
@@ -662,9 +879,10 @@ onBeforeUnmount(() => {
     </main>
 
     <ReaderChrome
+      :translation-managed="true"
       :visible="controlsVisible"
-      :subtitle="chapter.volume"
-      :title="chapter.title"
+      :subtitle="displayChapterVolume"
+      :title="displayChapterTitle"
       :actions="readerActions"
       @back="goBack"
       @action="handleReaderAction"
@@ -675,15 +893,15 @@ onBeforeUnmount(() => {
             v-if="activePanel === 'font'"
             key="font"
             class="reader-panel"
-            aria-label="字体设置"
+            aria-label="Font settings"
           >
             <div class="reader-setting-row">
-              <span class="reader-setting-label">字号</span>
+              <span class="reader-setting-label">Font size</span>
               <div class="reader-stepper">
                 <button
                   type="button"
-                  title="减小字号"
-                  aria-label="减小字号"
+                  title="Decrease font size"
+                  aria-label="Decrease font size"
                   :disabled="fontSize <= MIN_FONT_SIZE"
                   @click="changeFontSize(-1)"
                 >
@@ -692,8 +910,8 @@ onBeforeUnmount(() => {
                 <span class="reader-stepper-value">{{ fontSize }}</span>
                 <button
                   type="button"
-                  title="增大字号"
-                  aria-label="增大字号"
+                  title="Increase font size"
+                  aria-label="Increase font size"
                   :disabled="fontSize >= MAX_FONT_SIZE"
                   @click="changeFontSize(1)"
                 >
@@ -702,7 +920,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div class="reader-setting-row">
-              <span class="reader-setting-label">行距</span>
+              <span class="reader-setting-label">Line spacing</span>
               <div class="reader-segment">
                 <button
                   v-for="option in lineHeightOptions"
@@ -721,7 +939,7 @@ onBeforeUnmount(() => {
             v-else-if="activePanel === 'mode'"
             key="mode"
             class="reader-panel"
-            aria-label="阅读方式设置"
+            aria-label="Reading mode settings"
           >
             <div class="reader-mode-options">
               <button
@@ -730,7 +948,7 @@ onBeforeUnmount(() => {
                 :aria-pressed="displayMode === 'vertical'"
                 @click="setDisplayMode('vertical')"
               >
-                <ScrollText :size="18" /><span>滚动</span>
+                <ScrollText :size="18" /><span>Scroll</span>
               </button>
               <button
                 type="button"
@@ -738,7 +956,7 @@ onBeforeUnmount(() => {
                 :aria-pressed="displayMode === 'paged'"
                 @click="setDisplayMode('paged')"
               >
-                <Columns2 :size="18" /><span>翻页</span>
+                <Columns2 :size="18" /><span>Page flip</span>
               </button>
             </div>
           </section>
@@ -746,8 +964,8 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="reader-turn-button"
-              title="上一章或上一页"
-              aria-label="上一章或上一页"
+              title="Previous chapter or page"
+              aria-label="Previous chapter or page"
               :disabled="!canGoPrevious"
               @click="previous"
             >
@@ -757,7 +975,7 @@ onBeforeUnmount(() => {
               <div
                 class="reader-progress-track"
                 role="progressbar"
-                aria-label="本章阅读进度"
+                aria-label="Chapter reading progress"
                 aria-valuemin="0"
                 aria-valuemax="100"
                 :aria-valuenow="progressPercent"
@@ -768,8 +986,8 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="reader-turn-button"
-              title="下一章或下一页"
-              aria-label="下一章或下一页"
+              title="Next chapter or page"
+              aria-label="Next chapter or page"
               :disabled="!canGoNext"
               @click="next"
             >
@@ -792,11 +1010,11 @@ onBeforeUnmount(() => {
     <button
       class="reader-state-back"
       type="button"
-      title="返回书籍详情"
-      aria-label="返回书籍详情"
+      title="Back to book details"
+      aria-label="Back to book details"
       @click="goBack"
     >
-      <ChevronLeft :size="19" /><span>返回</span>
+      <ChevronLeft :size="19" /><span>Back</span>
     </button>
     <LoaderCircle
       v-if="chapterLoading || onlineLoading"
@@ -806,21 +1024,21 @@ onBeforeUnmount(() => {
     <ListTree v-else :size="30" />
     <strong>{{ readerStatusTitle }}</strong>
     <span v-if="onlineError">{{ onlineError }}</span>
-    <span v-else-if="onlineLoading">VIP 正文可能需要识别，请稍候</span>
+    <span v-else-if="onlineLoading">VIP text may need recognition. Please wait.</span>
     <div class="reader-state-actions">
       <button
         v-if="onlineNeedsAuth"
         type="button"
         @click="auth.openCredentials()"
       >
-        连接登录
+        Connect login
       </button>
       <button
         v-if="online && !onlineLoading"
         type="button"
         @click="retryOnlineLoad"
       >
-        重试
+        Retry
       </button>
     </div>
   </section>
@@ -828,18 +1046,18 @@ onBeforeUnmount(() => {
   <DrawerShell
     :open="directoryOpen"
     align="start"
-    title="章节目录"
+    title="Chapter list"
     :subtitle="bookName"
     :body-ref="setDirectoryBody"
     @close="directoryOpen = false"
     @scroll="handleDirectoryScroll"
   >
     <div v-if="reading.directoryLoading.value" class="drawer-state">
-      <LoaderCircle class="spin" :size="24" />正在读取目录
+      <LoaderCircle class="spin" :size="24" />Loading contents
     </div>
     <div v-else-if="reading.directoryError.value" class="drawer-state error">
       <span>{{ reading.directoryError.value }}</span>
-      <button type="button" @click="retryOnlineLoad">重试</button>
+      <button type="button" @click="retryOnlineLoad">Retry</button>
     </div>
     <template v-else-if="directoryRows.length">
       <div
@@ -866,7 +1084,7 @@ onBeforeUnmount(() => {
               ><LockKeyholeOpen
                 v-if="row.isUnlocked === true"
                 :size="12"
-                aria-label="已解锁"
+                aria-label="Unlocked"
               />VIP</small
             >
             <MapPin
@@ -883,7 +1101,7 @@ onBeforeUnmount(() => {
         aria-hidden="true"
       ></div>
     </template>
-    <div v-else class="drawer-state">暂无目录内容</div>
+    <div v-else class="drawer-state">No contents yet</div>
   </DrawerShell>
 </template>
 
@@ -895,6 +1113,58 @@ onBeforeUnmount(() => {
   overflow-x: hidden;
   background: var(--background-color);
   color: var(--ink);
+}
+.reader-translation-toolbar {
+  position: fixed;
+  z-index: 40;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  display: flex;
+  max-width: min(94vw, 460px);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid rgba(224, 176, 154, 0.62);
+  border-radius: 12px;
+  color: var(--ink);
+  background: rgba(255, 250, 247, 0.94);
+  box-shadow: 0 4px 14px rgba(137, 76, 55, 0.12);
+  backdrop-filter: blur(12px);
+}
+.reader-translation-label {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+.reader-translation-options {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.reader-translation-options button {
+  min-height: 30px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 9px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 11px;
+}
+.reader-translation-options button.active {
+  color: var(--theme-color-dark);
+  background: var(--theme-color-light);
+  font-weight: 700;
+}
+.reader-translation-status {
+  max-width: 130px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reader-translation-status.error {
+  color: #a33d36;
 }
 .reader-stage {
   width: min(820px, 100%);
@@ -916,6 +1186,13 @@ onBeforeUnmount(() => {
 .chapter-text {
   margin: 0;
   white-space: pre-wrap;
+}
+/* English paragraphs need visible separation; Chinese reads fine without it. */
+.english-paragraphs .chapter-text {
+  margin-bottom: 2em;
+}
+.english-paragraphs .chapter-text:last-of-type {
+  margin-bottom: 0;
 }
 .chapter-image {
   display: block;

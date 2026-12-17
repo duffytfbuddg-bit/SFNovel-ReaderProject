@@ -86,7 +86,7 @@ export function createPickerDesk({
       selectDownloadableChapters();
     } catch (error) {
       chapterModalOpen.value = false;
-      notify(nativeErrorMessage(error, "读取章节目录失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to read chapter contents"), "error");
     } finally {
       chapterLoading.value = false;
     }
@@ -139,12 +139,12 @@ export function createPickerDesk({
   async function confirmChapterDownload() {
     const novel = chapterNovel.value;
     if (!novel || !selectedChapterIds.value.length)
-      return notify("请至少选择一章");
+      return notify("Select at least one chapter");
     try {
       await enqueueDownload(chapterMode.value, novel, selectedChapterIds.value);
       chapterModalOpen.value = false;
     } catch (error) {
-      notify(nativeErrorMessage(error, "创建下载任务失败"), "error");
+      notify(nativeErrorMessage(error, "Failed to create download job"), "error");
     }
   }
 

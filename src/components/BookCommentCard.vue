@@ -12,7 +12,7 @@ const props = defineProps<{
 const emit = defineEmits<{ select: [comment: BookComment] }>();
 
 const avatarFailed = ref(false);
-const initial = computed(() => props.comment.userName.trim().slice(0, 1) || "读");
+const initial = computed(() => props.comment.userName.trim().slice(0, 1) || "R");
 const content = computed(() =>
   props.comment.content
     .replace(/<br\s*\/?>/gi, "\n")
@@ -63,7 +63,7 @@ watch(
       <img
         v-if="comment.avatar && !avatarFailed"
         :src="comment.avatar"
-        :alt="`${comment.userName} 的头像`"
+        :alt="`${comment.userName} avatar`"
         @error="avatarFailed = true"
       />
     </div>
@@ -71,7 +71,7 @@ watch(
       <header class="comment-meta">
         <strong>{{ comment.userName }}</strong>
         <span v-if="comment.roleName" class="comment-role">{{ comment.roleName }}</span>
-        <span v-if="comment.isStick" class="comment-stick">置顶</span>
+        <span v-if="comment.isStick" class="comment-stick">Pinned</span>
         <time v-if="createdAt">{{ createdAt }}</time>
       </header>
       <h4 v-if="comment.title">{{ comment.title }}</h4>
