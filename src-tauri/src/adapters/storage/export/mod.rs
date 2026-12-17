@@ -86,6 +86,7 @@ impl ExportFormat {
 /// 一次导出所需的全部内容。
 struct ExportData {
     name: String,
+    novel_id: Option<i64>,
     title: String,
     author: String,
     description: String,
@@ -176,6 +177,7 @@ fn load_export_data(
     };
     let data = ExportData {
         name: name.to_string(),
+        novel_id: work.and_then(|work| work.id),
         title: work
             .and_then(|work| work.title.clone())
             .unwrap_or_else(|| name.to_string()),
@@ -447,6 +449,7 @@ pub(super) mod testing {
             .join("imgs");
         ExportData {
             name: "示例作品".to_string(),
+            novel_id: Some(786211),
             title: "示例作品".to_string(),
             author: "示例作者".to_string(),
             description: "这是示例简介。".to_string(),

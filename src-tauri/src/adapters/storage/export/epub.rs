@@ -19,6 +19,7 @@ struct Toc {
     manifest: String,
     spine: String,
     nav: String,
+    cover: Option<String>,
 }
 
 /// 生成 EPUB 3 文件。
@@ -48,13 +49,7 @@ pub(super) fn write(target: &Path, data: &ExportData) -> AppResult<()> {
         CONTAINER.as_bytes(),
         "EPUB",
     )?;
-    let toc = write_chapters(
-        &mut archive,
-        compressed,
-        &data.chapters,
-        &data.language,
-        &data.image_directory,
-    )?;
+    let toc = write_chapters(&mut archive, compressed, data)?;
     write_entry(
         &mut archive,
         "OEBPS/nav.xhtml",
@@ -77,20 +72,22 @@ pub(super) fn write(target: &Path, data: &ExportData) -> AppResult<()> {
 /// # 参数
 /// - `archive`：目标 ZIP 写入器。
 /// - `options`：章节页面的压缩方式。
-/// - `chapters`：按阅读顺序排列的章节。
+/// - `data`：书籍元信息与按阅读顺序排列的章节。
 fn write_chapters(
     archive: &mut ZipWriter<File>,
     options: SimpleFileOptions,
-    chapters: &[StoredChapter],
-    language: &str,
-    image_directory: &Path,
+    data: &ExportData,
 ) -> AppResult<Toc> {
+    let chapters = &data.chapters;
+    let language: &str = &data.language;
+    let image_directory = &data.image_directory;
     let mut toc = Toc {
         manifest: String::from(
             "<item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>",
         ),
         ..Toc::default()
     };
+    write_front_matter(archive, options, data, &mut toc)?;
     for (index, chapter) in chapters.iter().enumerate() {
         let id = format!("chapter-{}", index + 1);
         let file_name = format!("chapter-{:04}.xhtml", index + 1);
@@ -154,6 +151,103 @@ fn write_chapters(
         )?;
     }
     Ok(toc)
+}
+
+/// 写入前页：封面（有本地文件时）、标题、作者、简介与原文链接，并登记到清单、书脊与导航。
+fn write_front_matter(
+    archive: &mut ZipWriter<File>,
+    options: SimpleFileOptions,
+    data: &ExportData,
+    toc: &mut Toc,
+) -> AppResult<()> {
+    let cover = load_cover(&data.image_directory.join("novel-cover.jpeg"));
+    let cover_href = cover
+        .as_ref()
+        .map(|(_, extension, _)| format!("images/cover.{extension}"));
+    if let Some((bytes, extension, media_type)) = &cover {
+        toc.manifest.push_str(&format!(
+            "<item id=\"cover\" href=\"images/cover.{extension}\" media-type=\"{media_type}\" properties=\"cover-image\"/>"
+        ));
+        write_entry(
+            archive,
+            &format!("OEBPS/images/cover.{extension}"),
+            options,
+            bytes,
+            "EPUB 封面",
+        )?;
+        toc.cover = Some("cover".to_string());
+    }
+    toc.manifest.push_str(
+        "<item id=\"frontmatter\" href=\"frontmatter.xhtml\" media-type=\"application/xhtml+xml\"/>",
+    );
+    toc.spine.push_str("<itemref idref=\"frontmatter\"/>");
+    toc.nav.push_str(&format!(
+        "<li><a href=\"frontmatter.xhtml\">{}</a></li>",
+        xml(&data.title)
+    ));
+    write_entry(
+        archive,
+        "OEBPS/frontmatter.xhtml",
+        options,
+        front_page(data, cover_href.as_deref()).as_bytes(),
+        "EPUB",
+    )?;
+    Ok(())
+}
+
+/// 读取本地封面并按文件头识别真实格式（落盘文件名固定为 jpeg，后缀不可全信）。
+fn load_cover(path: &Path) -> Option<(Vec<u8>, &'static str, &'static str)> {
+    let bytes = fs::read(path).ok()?;
+    if bytes.is_empty() || bytes.len() > 20 * 1024 * 1024 {
+        return None;
+    }
+    let (extension, media_type) = if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        ("jpg", "image/jpeg")
+    } else if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        ("png", "image/png")
+    } else if bytes.starts_with(b"GIF8") {
+        ("gif", "image/gif")
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
+        ("webp", "image/webp")
+    } else {
+        image_type(path)?
+    };
+    Some((bytes, extension, media_type))
+}
+
+/// 生成前页 XHTML：封面、标题、作者、简介和原文链接。
+fn front_page(data: &ExportData, cover_href: Option<&str>) -> String {
+    let mut body = String::new();
+    if let Some(href) = cover_href {
+        body.push_str(&format!(
+            "<p><img src=\"{}\" alt=\"{}\"/></p>",
+            xml(href),
+            xml(&data.title)
+        ));
+    }
+    body.push_str(&format!("<h1>{}</h1>", xml(&data.title)));
+    if !data.author.trim().is_empty() {
+        body.push_str(&format!("<p>{}</p>", xml(&data.author)));
+    }
+    for line in data.description.lines() {
+        if !line.trim().is_empty() {
+            body.push_str(&format!("<p>{}</p>", xml(line)));
+        }
+    }
+    if let Some(novel_id) = data.novel_id {
+        let url = format!("https://book.sfacg.com/Novel/{novel_id}/");
+        body.push_str(&format!(
+            "<p><a href=\"{}\">{}</a></p>",
+            xml(&url),
+            xml(&url)
+        ));
+    }
+    format!(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?><!DOCTYPE html><html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"{language}\"><head><meta charset=\"utf-8\"/><title>{title}</title></head><body>{body}</body></html>",
+        title = xml(&data.title),
+        language = xml(&data.language),
+        body = body,
+    )
 }
 
 /// 生成单章的 XHTML 页面。
@@ -247,12 +341,18 @@ fn nav_document(nav: &str) -> String {
 /// - `data`：书籍元信息。
 /// - `toc`：已累积的清单与阅读顺序。
 fn package(data: &ExportData, toc: &Toc) -> String {
+    let cover_meta = if toc.cover.is_some() {
+        "<meta name=\"cover\" content=\"cover\"/>"
+    } else {
+        ""
+    };
     format!(
-        "<?xml version=\"1.0\" encoding=\"utf-8\"?><package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"book-id\" xml:lang=\"{language}\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"book-id\">urn:uuid:local</dc:identifier><dc:title>{}</dc:title><dc:creator>{}</dc:creator><dc:language>{}</dc:language><dc:description>{}</dc:description></metadata><manifest>{}</manifest><spine>{}</spine></package>",
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?><package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"book-id\" xml:lang=\"{language}\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"book-id\">urn:uuid:local</dc:identifier><dc:title>{}</dc:title><dc:creator>{}</dc:creator><dc:language>{}</dc:language><dc:description>{}</dc:description>{}</metadata><manifest>{}</manifest><spine>{}</spine></package>",
         xml(&data.title),
         xml(&data.author),
         xml(&data.language),
         xml(&data.description),
+        cover_meta,
         toc.manifest,
         toc.spine,
         language = xml(&data.language),
@@ -327,8 +427,8 @@ mod tests {
         );
         assert_eq!(
             package.matches("<itemref").count(),
-            3,
-            "每个章节都应有阅读顺序条目"
+            4,
+            "前页与每个章节都应有阅读顺序条目"
         );
         assert!(package.contains("href=\"nav.xhtml\""), "清单应包含导航文档");
     }

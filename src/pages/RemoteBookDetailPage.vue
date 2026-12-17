@@ -20,6 +20,7 @@ import {
   LibraryBig,
   LoaderCircle,
   ListTree,
+  Link2,
   LockKeyholeOpen,
   MessageCircle,
   Play,
@@ -38,7 +39,8 @@ import ModalShell from "../components/ModalShell.vue";
 import RefreshPageButton from "../components/RefreshPageButton.vue";
 import { useBookDiscussions } from "../composables/useBookDiscussions";
 import { useVirtualRows } from "../composables/useVirtualRows";
-import { reportError } from "../composables/useToast";
+import { reportError, showToast } from "../composables/useToast";
+import { copyTextToClipboard } from "../utils/native";
 import type { BookComment, Chapter, MediaType, NovelTagRef } from "../types";
 import {
   formatMetric,
@@ -405,17 +407,32 @@ async function showDirectory() {
   });
 }
 
-async function openOfficialPage() {
+function officialUrl() {
   const work = novel.value;
-  if (!work) return;
-  const url =
-    work.bookshelfType === "comic" && work.sourcePath
-      ? `https://manhua.sfacg.com/mh/${work.sourcePath}/`
-      : `https://book.sfacg.com/Novel/${work.novelId}/`;
+  if (!work) return null;
+  return work.bookshelfType === "comic" && work.sourcePath
+    ? `https://manhua.sfacg.com/mh/${work.sourcePath}/`
+    : `https://book.sfacg.com/Novel/${work.novelId}/`;
+}
+
+async function openOfficialPage() {
+  const url = officialUrl();
+  if (!url) return;
   try {
     await openUrl(url);
   } catch (error) {
     reportError(error, "Failed to open official page");
+  }
+}
+
+async function copyNovelLink() {
+  const url = officialUrl();
+  if (!url) return;
+  try {
+    await copyTextToClipboard(url);
+    showToast("Link copied", "success");
+  } catch (error) {
+    reportError(error, "Failed to copy link");
   }
 }
 
@@ -553,6 +570,9 @@ function groupChaptersByVolume(chapters: Chapter[]) {
             </button>
             <button class="desktop-action" @click="openOfficialPage">
               <ExternalLink :size="17" />Official page
+            </button>
+            <button class="desktop-action" @click="copyNovelLink">
+              <Link2 :size="17" />Copy link
             </button>
           </div>
           <div class="desktop-secondary-actions">
@@ -888,6 +908,12 @@ function groupChaptersByVolume(chapters: Chapter[]) {
         <ListTree :size="21" /><span>Contents</span></button
       ><button class="online-action" title="Download chapters" @click="openDownload">
         <Download :size="20" /><span>Download</span></button
+      ><button
+        class="directory-action"
+        title="Copy novel link"
+        @click="copyNovelLink"
+      >
+        <Link2 :size="20" /><span>Copy link</span></button
       ><button
         class="favorite-action"
         :class="{ favorited: isFavorite }"

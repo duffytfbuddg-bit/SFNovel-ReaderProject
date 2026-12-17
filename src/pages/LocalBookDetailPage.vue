@@ -20,6 +20,7 @@ import {
   Images,
   LibraryBig,
   ListTree,
+  Link2,
   Play,
   Heart,
   Star,
@@ -39,6 +40,8 @@ import {
   formatSourceDate,
   scoreToneClass,
 } from "../utils/format";
+import { reportError, showToast } from "../composables/useToast";
+import { copyTextToClipboard } from "../utils/native";
 
 import { useLibrary, useSearch, useWorkspace } from "../desk";
 
@@ -51,6 +54,26 @@ const router = useRouter();
 const book = computed(() => library.localBook.value);
 const exporting = library.exportingFormat;
 const mediaTypes: MediaType[] = ["novel", "audio", "comic"];
+
+/** 官方作品页链接：漫画用在线路径，其余用作品编号。 */
+function novelLink() {
+  const work = currentWork.value;
+  if (!work?.id) return null;
+  return selectedMediaType.value === "comic" && work.onlinePath
+    ? `https://manhua.sfacg.com/mh/${work.onlinePath}/`
+    : `https://book.sfacg.com/Novel/${work.id}/`;
+}
+
+async function copyNovelLink() {
+  const url = novelLink();
+  if (!url) return;
+  try {
+    await copyTextToClipboard(url);
+    showToast("Link copied", "success");
+  } catch (error) {
+    reportError(error, "Failed to copy link");
+  }
+}
 
 const textChapterCount = computed(() =>
   (book.value?.chapterVolumes ?? []).reduce(
@@ -615,6 +638,9 @@ watch(
               >
                 <ExternalLink :size="16" />Read online
               </button>
+              <button v-if="currentWork.id" @click="copyNovelLink">
+                <Link2 :size="16" />Copy link
+              </button>
               <button
                 :disabled="Boolean(exporting) || !canExportCurrentMedia"
                 @click="exportCurrentMedia"
@@ -939,6 +965,14 @@ watch(
         @click="workspace.startOnlineFromLibrary(selectedMediaType)"
       >
         <ExternalLink :size="21" /><span>Online</span>
+      </button>
+      <button
+        v-if="currentWork.id"
+        class="directory-action"
+        title="Copy novel link"
+        @click="copyNovelLink"
+      >
+        <Link2 :size="21" /><span>Copy link</span>
       </button>
       <button
         class="primary-action"
