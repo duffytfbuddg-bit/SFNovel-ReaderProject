@@ -2,7 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { BookOpen, ChevronLeft, LoaderCircle, Plus, X } from "@lucide/vue";
 import { computed, onMounted, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import NovelCard from "../components/NovelCard.vue";
 import PageFrame from "../components/PageFrame.vue";
 import { usePicker, useRemote, useWorkspace } from "../desk";
@@ -16,6 +16,7 @@ type CombineMode = "any" | "all";
 type SysTagOption = { id: number; tagName: string; novelCount: number };
 
 const route = useRoute();
+const router = useRouter();
 const workspace = useWorkspace();
 const remote = useRemote();
 const picker = usePicker();
@@ -34,9 +35,20 @@ function initialTags(): NovelTagRef[] {
     .filter((tag) => tag.name.length > 0);
 }
 
+function initialMode(): CombineMode {
+  return route.query.mode === "all" ? "all" : "any";
+}
+
+function initialSort(): TagSort {
+  const value = String(route.query.sort || "");
+  return value === "new" || value === "fav" || value === "finished"
+    ? value
+    : "hot";
+}
+
 const tags = ref<NovelTagRef[]>(initialTags());
-const mode = ref<CombineMode>("any");
-const sort = ref<TagSort>("hot");
+const mode = ref<CombineMode>(initialMode());
+const sort = ref<TagSort>(initialSort());
 const results = ref<Novel[]>([]);
 const tagCount = ref<number | null>(null);
 const loading = ref(true);
@@ -205,6 +217,26 @@ function goBack() {
 watch([typeId, tagsKey, mode], () => {
   void loadFirst();
   void loadTagCount();
+});
+
+watch([tags, mode, sort], () => {
+  const query: Record<string, string> = {
+    sids: tags.value.map((tag) => String(tag.id)).join(","),
+    names: tags.value.map((tag) => tag.name).join(","),
+    mode: mode.value,
+    sort: sort.value,
+  };
+  if (typeId.value > 0) query.tid = String(typeId.value);
+  const current = route.query;
+  if (
+    String(current.tid || "") === (query.tid || "") &&
+    String(current.sids || current.sid || "") === query.sids &&
+    String(current.names || current.name || "") === query.names &&
+    String(current.mode || "any") === query.mode &&
+    String(current.sort || "hot") === query.sort
+  )
+    return;
+  void router.replace({ query });
 });
 
 onMounted(() => {
