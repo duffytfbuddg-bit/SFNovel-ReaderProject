@@ -18,6 +18,15 @@ const bookType = computed<MediaType>(
   () => props.novel.bookshelfType || "novel",
 );
 
+/** 签约状态徽章：VIP 为付费签约（蓝），签约 为普通签约（红，免费），普通无徽章。 */
+const signBadge = computed(() => {
+  if (props.novel.signStatus === "VIP")
+    return { label: "VIP", className: "badge-vip" };
+  if (props.novel.signStatus === "签约")
+    return { label: "Signed", className: "badge-signed" };
+  return null;
+});
+
 // 卡片主体进入详情，右侧操作按钮向父级发出对应的下载请求。
 const emit = defineEmits<{
   select: [novel: Novel, mode: MediaType];
@@ -45,7 +54,14 @@ const emit = defineEmits<{
     <div class="novel-info">
       <div style="display: flex; flex-direction: column">
         <p class="novel-name">{{ novel.novelName }}</p>
-        <p class="author">{{ novel.authorName }}</p>
+        <p class="author">
+          <span
+            v-if="signBadge"
+            class="sign-badge"
+            :class="signBadge.className"
+            >{{ signBadge.label }}</span
+          >{{ novel.authorName }}
+        </p>
       </div>
 
       <div>
@@ -146,6 +162,23 @@ const emit = defineEmits<{
   margin: 0;
   color: #9a7166;
   font-size: 12px;
+}
+.sign-badge {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 0 5px;
+  border-radius: 3px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+.badge-vip {
+  background: #3f8bd0;
+}
+.badge-signed {
+  background: #e5484d;
 }
 .updated {
   margin: 0;

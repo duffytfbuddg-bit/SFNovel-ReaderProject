@@ -29,6 +29,7 @@ export type Novel = {
   typeId?: number;
   description?: string;
   isFinish?: boolean;
+  signStatus?: string;
   typeName?: string;
   tags?: string[];
   tagRefs?: NovelTagRef[];

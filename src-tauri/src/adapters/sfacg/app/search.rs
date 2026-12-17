@@ -195,6 +195,7 @@ pub(super) fn search_novel(item: &Value, kind: &str) -> Option<SearchNovel> {
         ),
         type_id: json_i64_field(item, &["typeId"]),
         is_finish: json_bool_field(item, &["isFinish", "isFinished"]),
+        sign_status: json_text_field(item, &["signStatus"]),
         score: item.get("point").and_then(Value::as_f64),
         view_count: json_i64_field(item, &["viewTimes", "visitTimes"]),
         mark_count: json_i64_field(item, &["markCount"]),
@@ -235,6 +236,15 @@ mod tests {
         assert_eq!(novel.novel_id, 21);
         assert_eq!(novel.media_id, Some(31));
         assert_eq!(novel.novel_name, "专辑");
+    }
+
+    #[test]
+    fn reads_sign_status() {
+        let item = json!({ "novelId": 9, "signStatus": "VIP" });
+
+        let novel = search_novel(&item, "novel").expect("应解析");
+
+        assert_eq!(novel.sign_status.as_deref(), Some("VIP"));
     }
 
     #[test]

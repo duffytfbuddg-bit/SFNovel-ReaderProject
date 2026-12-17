@@ -40,6 +40,9 @@ pub(crate) struct SearchNovel {
     /// 作品是否已完结。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) is_finish: Option<bool>,
+    /// 签约状态原文："VIP"（付费签约）、"签约"（免费签约）或 "普通"。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) sign_status: Option<String>,
     /// 作品评分。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) score: Option<f64>,
