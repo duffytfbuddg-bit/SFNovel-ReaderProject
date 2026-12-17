@@ -3,6 +3,7 @@ export type ViewName =
   | "discover"
   | "bookshelf"
   | "remoteDetail"
+  | "tag"
   | "library"
   | "libraryDetail"
   | "reader"

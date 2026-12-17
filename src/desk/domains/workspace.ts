@@ -123,6 +123,7 @@ export function createWorkspaceDesk({
     comments: () =>
       void navigate(remote.remoteBook.value ? "remoteDetail" : "discover"),
     remoteDetail: () => remote.closeRemoteBookDetail(),
+    tag: () => remote.backFromTagPage(),
     libraryDetail: () => void navigate("library"),
     reader: leaveReader,
     comicReader: leaveReader,
@@ -181,9 +182,9 @@ export function createWorkspaceDesk({
   function activeEntry(): ViewName {
     const view = currentView();
     if (view === "remoteDetail")
-      return returnViews.remoteDetail.value === "discover"
-        ? "discover"
-        : "bookshelf";
+      return returnViews.remoteDetail.value === "bookshelf"
+        ? "bookshelf"
+        : "discover";
     if (view === "libraryDetail") return "library";
     if (view === "bookshelf" || view === "library") return view;
     return "discover";

@@ -27,6 +27,7 @@ const VIEW_PATHS: Record<Exclude<ViewName, "libraryDetail">, string> = {
   discover: "/discover",
   bookshelf: "/bookshelf",
   remoteDetail: "/remote-book",
+  tag: "/tag",
   library: "/library",
   reader: "/reader",
   comicReader: "/comic-reader",

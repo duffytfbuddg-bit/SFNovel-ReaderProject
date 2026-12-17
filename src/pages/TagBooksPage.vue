@@ -2,10 +2,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { BookOpen, ChevronLeft, LoaderCircle, Plus, X } from "@lucide/vue";
 import { computed, onMounted, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import NovelCard from "../components/NovelCard.vue";
 import PageFrame from "../components/PageFrame.vue";
 import { usePicker, useRemote, useWorkspace } from "../desk";
+import { useBackLayer } from "../desk/backLayers";
 import type { Novel, NovelTagRef } from "../types";
 import { formatMonthDay } from "../utils/format";
 
@@ -15,7 +16,6 @@ type CombineMode = "any" | "all";
 type SysTagOption = { id: number; tagName: string; novelCount: number };
 
 const route = useRoute();
-const router = useRouter();
 const workspace = useWorkspace();
 const remote = useRemote();
 const picker = usePicker();
@@ -46,6 +46,12 @@ const failed = ref(false);
 const endReached = ref(false);
 const page = ref(0);
 const pickerOpen = ref(false);
+useBackLayer(
+  () => pickerOpen.value,
+  () => {
+    pickerOpen.value = false;
+  },
+);
 const pickerQuery = ref("");
 const pickerList = ref<SysTagOption[] | null>(null);
 const pickerLoading = ref(false);
@@ -193,11 +199,7 @@ function openPicker() {
 }
 
 function goBack() {
-  if (window.history.length > 1) {
-    router.back();
-  } else {
-    void workspace.navigate("discover");
-  }
+  workspace.back();
 }
 
 watch([typeId, tagsKey, mode], () => {
